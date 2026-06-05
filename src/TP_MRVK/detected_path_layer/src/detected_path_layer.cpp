@@ -40,32 +40,25 @@ void DetectedPathLayer::frame_to_costmap(
 
   for (unsigned int h = 0; h < height; h += 4) {
     for (unsigned int w = 0; w < width; w += 4) {
-      if (frame_data[h * width + w] == 255) { // 255 = препятствие
+      if (frame_data[h * width + w] == 255) {
 
         double dx = (double)w - (double)width / 2.0;
         double dy = (double)h - (double)height / 2.0;
 
-        // Угол луча от оптической оси (вертикальный)
         double alpha = atan2(dy, CAMERA_FOCAL_LENGTH);
         double beta = CAMERA_PITCH + alpha;
 
-        // Если beta <= 0, точка за горизонтом или выше — игнорируем
         if (beta > 0.05) {
-          // Дистанция по земле от точки под камерой до точки проекции
+
           double r = CAMERA_HEIGHT / tan(beta);
 
-          // Координаты в системе base_link
           double x_proj = CAMERA_X + r;
-          
-          // Боковое смещение (Y)
-          // t = CAMERA_HEIGHT / (v_z_camera_frame_rotated)
-          // v_z_rotated = -(F*sin(p) + dy*cos(p))
+
           double denominator = CAMERA_FOCAL_LENGTH * SIN_CAMERA_PITCH + dy * COS_CAMERA_PITCH;
           double y_proj = -dx * CAMERA_HEIGHT / denominator;
 
           double dist = sqrt((x_proj - CAMERA_X) * (x_proj - CAMERA_X) + y_proj * y_proj);
 
-          // Ограничиваем дистанцию и проверяем, что точка перед роботом
           if (dist > 0.3 && dist < 5.0 && x_proj > 0.1) {
             temp_x.push_back(x_proj);
             temp_y.push_back(y_proj);
@@ -81,7 +74,6 @@ void DetectedPathLayer::frame_to_costmap(
     relative_y = temp_y;
   }
 
-  // --- Визуализация (только если нужно) ---
   if (point_pub_.getNumSubscribers() > 0) {
     sensor_msgs::PointCloud cloud;
     cloud.header.frame_id = "base_link";
@@ -149,4 +141,4 @@ void DetectedPathLayer::updateCosts(costmap_2d::Costmap2D &master_grid,
     }
   }
 }
-} // namespace costmap_2d
+} 

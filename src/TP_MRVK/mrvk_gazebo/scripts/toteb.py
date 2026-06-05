@@ -4,7 +4,6 @@ from tracked_obstacle_msgs.msg import TrackedCircleArray
 from costmap_converter.msg import ObstacleArrayMsg, ObstacleMsg
 from geometry_msgs.msg import Point32
 
-
 class TrackedToTebObstacles:
     def __init__(self):
         self.pub = rospy.Publisher(
@@ -47,7 +46,6 @@ class TrackedToTebObstacles:
             out.obstacles.append(obst)
 
         self.pub.publish(out)
-
 
 if __name__ == "__main__":
     rospy.init_node("tracked_to_teb_obstacles")

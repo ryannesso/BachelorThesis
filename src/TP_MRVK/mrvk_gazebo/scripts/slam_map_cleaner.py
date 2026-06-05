@@ -12,7 +12,6 @@ import rospy
 from nav_msgs.msg import OccupancyGrid
 from tracked_obstacle_msgs.msg import TrackedCircleArray
 
-
 class SlamMapCleaner:
     def __init__(self):
         rospy.init_node("slam_map_cleaner", anonymous=False)
@@ -106,7 +105,6 @@ class SlamMapCleaner:
                             cleaned.data[idx] = 0
 
         self.map_pub.publish(cleaned)
-
 
 if __name__ == "__main__":
     try:

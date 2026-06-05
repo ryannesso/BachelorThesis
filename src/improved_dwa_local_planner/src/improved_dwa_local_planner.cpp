@@ -12,9 +12,6 @@ PLUGINLIB_EXPORT_CLASS(improved_dwa_local_planner::ImprovedDWALocalPlanner,
 
 namespace improved_dwa_local_planner {
 
-// =============================================================================
-// МЕТОД: Расчёт коэффициента безопасности
-// =============================================================================
 double ImprovedDWALocalPlanner::getSafetyMultiplier(
     const tracked_obstacle_msgs::TrackedCircle &obs) {
   if (obs.is_ghost && obs.is_unstable)
@@ -26,74 +23,57 @@ double ImprovedDWALocalPlanner::getSafetyMultiplier(
   return 1.0;
 }
 
-// =============================================================================
-// НОВЫЙ МЕТОД: Поиск промежутков между движущимися объектами
-// =============================================================================
-
 Gap ImprovedDWALocalPlanner::findGapBetweenObjects(
     const tracked_obstacle_msgs::TrackedCircle &obs1,
     const tracked_obstacle_msgs::TrackedCircle &obs2,
     const geometry_msgs::PoseStamped &robot_pose) {
-  
+
   Gap gap;
   gap.is_viable = false;
-  
-  // Вычисляем текущее расстояние между центрами
+
   double dx = obs2.center.x - obs1.center.x;
   double dy = obs2.center.y - obs1.center.y;
   double dist_between = std::hypot(dx, dy);
-  
-  // Ширина промежутка (за вычетом радиусов)
+
   gap.gap_width = dist_between - obs1.radius - obs2.radius;
-  
-  // Центр промежутка
+
   gap.gap_center_x = (obs1.center.x + obs2.center.x) / 2.0;
   gap.gap_center_y = (obs1.center.y + obs2.center.y) / 2.0;
-  
-  // Проверяем: движутся ли объекты навстречу друг другу?
+
   double v1_mag = std::hypot(obs1.velocity.x, obs1.velocity.y);
   double v2_mag = std::hypot(obs2.velocity.x, obs2.velocity.y);
-  
+
   if (v1_mag < 0.1 && v2_mag < 0.1) {
-    // Оба статичны - промежуток постоянен
+
     gap.time_until_closed = 999.0;
-    gap.is_viable = (gap.gap_width > robot_radius_ * 2.0 + 0.15);  // Запас 15см
+    gap.is_viable = (gap.gap_width > robot_radius_ * 2.0 + 0.15);
     return gap;
   }
-  
-  // Относительная скорость сближения (проекция на линию между центрами)
+
   double rel_vx = obs2.velocity.x - obs1.velocity.x;
   double rel_vy = obs2.velocity.y - obs1.velocity.y;
-  
-  // Нормализованный вектор между объектами
+
   double nx = dx / dist_between;
   double ny = dy / dist_between;
-  
-  // Скорость сближения (скалярное произведение)
+
   double closing_speed = -(rel_vx * nx + rel_vy * ny);
-  
+
   if (closing_speed > 0.05) {
-    // Объекты сближаются
+
     gap.time_until_closed = gap.gap_width / closing_speed;
   } else if (closing_speed < -0.05) {
-    // Объекты расходятся
+
     gap.time_until_closed = 999.0;
   } else {
-    // Движутся параллельно
+
     gap.time_until_closed = 999.0;
   }
-  
-  // Промежуток пригоден, если:
-  // 1. Ширина > диаметра робота + запас
-  // 2. Времени до смыкания достаточно (или расходятся)
+
   gap.is_viable = (gap.gap_width > robot_radius_ * 2.0 + 0.15);
-  
+
   return gap;
 }
 
-// =============================================================================
-// Конструктор / Деструктор
-// =============================================================================
 ImprovedDWALocalPlanner::ImprovedDWALocalPlanner() : initialized_(false) {}
 ImprovedDWALocalPlanner::~ImprovedDWALocalPlanner() {}
 
@@ -101,12 +81,9 @@ int ImprovedDWALocalPlanner::generateObstacleId() {
     return next_obstacle_id_++;
 }
 
-// =============================================================================
-// CALLBACK: Получение обогащённых данных об объектах от ScanCleaner
-// =============================================================================
 void ImprovedDWALocalPlanner::trackedObstaclesCallback(
     const tracked_obstacle_msgs::TrackedCircleArray::ConstPtr &msg) {
-  
+
   static std::map<int, ros::Time> consumed_ghosts;
   ros::Time now = ros::Time::now();
   for (auto it = consumed_ghosts.begin(); it != consumed_ghosts.end();) {
@@ -119,7 +96,7 @@ void ImprovedDWALocalPlanner::trackedObstaclesCallback(
 
   tracked_obstacle_msgs::TrackedCircleArray processed_obstacles;
   processed_obstacles.header = msg->header;
-  
+
   std::vector<tracked_obstacle_msgs::TrackedCircle> modified_circles = msg->circles;
   std::vector<bool> kill_inactive(modified_circles.size(), false);
 
@@ -136,24 +113,24 @@ void ImprovedDWALocalPlanner::trackedObstaclesCallback(
       for (size_t j = 0; j < modified_circles.size(); ++j) {
         bool j_is_inactive = modified_circles[j].is_ghost || modified_circles[j].is_unstable;
         if (i == j || kill_inactive[j] || !j_is_inactive) continue;
-        
-        double dist = std::hypot(modified_circles[i].center.x - modified_circles[j].center.x, 
+
+        double dist = std::hypot(modified_circles[i].center.x - modified_circles[j].center.x,
                                  modified_circles[i].center.y - modified_circles[j].center.y);
-        
+
         if (dist <= 1.45) {
           double v_active = std::hypot(modified_circles[i].velocity.x, modified_circles[i].velocity.y);
           double v_inactive = std::hypot(modified_circles[j].velocity.x, modified_circles[j].velocity.y);
-          
+
           bool similar_vector = false;
           if (v_active > 0.1 && v_inactive > 0.1) {
-            double dot = modified_circles[i].velocity.x * modified_circles[j].velocity.x + 
+            double dot = modified_circles[i].velocity.x * modified_circles[j].velocity.x +
                          modified_circles[i].velocity.y * modified_circles[j].velocity.y;
             double cos_angle = dot / (v_active * v_inactive);
-            if (cos_angle > 0.3) { 
+            if (cos_angle > 0.3) {
               similar_vector = true;
             }
           } else {
-            similar_vector = true; 
+            similar_vector = true;
           }
 
           if (similar_vector) {
@@ -205,7 +182,7 @@ void ImprovedDWALocalPlanner::trackedObstaclesCallback(
             obstacle_memory_[new_id] = tobs;
         }
     }
-    
+
     last_tracked_obstacles_.circles.clear();
     last_tracked_obstacles_.header = msg->header;
     for (auto it = obstacle_memory_.begin(); it != obstacle_memory_.end(); ) {
@@ -214,7 +191,7 @@ void ImprovedDWALocalPlanner::trackedObstaclesCallback(
             it = obstacle_memory_.erase(it);
         } else {
             auto circle_copy = it->second.circle;
-            // Extrapolate position slightly if not seen recently
+
             if (age > 0.05) {
                 circle_copy.center.x += circle_copy.velocity.x * age;
                 circle_copy.center.y += circle_copy.velocity.y * age;
@@ -226,9 +203,6 @@ void ImprovedDWALocalPlanner::trackedObstaclesCallback(
   }
 }
 
-// =============================================================================
-// Инициализация плагина
-// =============================================================================
 void ImprovedDWALocalPlanner::initialize(
     std::string name, tf2_ros::Buffer *tf,
     costmap_2d::Costmap2DROS *costmap_ros) {
@@ -301,9 +275,6 @@ void ImprovedDWALocalPlanner::initialize(
   }
 }
 
-// =============================================================================
-// Установка глобального плана
-// =============================================================================
 bool ImprovedDWALocalPlanner::setPlan(
     const std::vector<geometry_msgs::PoseStamped> &plan) {
   if (!initialized_)
@@ -312,9 +283,6 @@ bool ImprovedDWALocalPlanner::setPlan(
   return true;
 }
 
-// =============================================================================
-// Проверка достижения цели
-// =============================================================================
 bool ImprovedDWALocalPlanner::isGoalReached() {
   if (!initialized_)
     return false;
@@ -329,9 +297,6 @@ bool ImprovedDWALocalPlanner::isGoalReached() {
       xy_goal_tolerance_, yaw_goal_tolerance_);
 }
 
-// =============================================================================
-// ГЛАВНЫЙ ЦИКЛ: Вычисление команды скоростей
-// =============================================================================
 bool ImprovedDWALocalPlanner::computeVelocityCommands(
     geometry_msgs::Twist &cmd_vel) {
   if (!initialized_)
@@ -368,7 +333,6 @@ bool ImprovedDWALocalPlanner::computeVelocityCommands(
       double dist = std::hypot(dx, dy);
       double look_dot = dx * std::cos(robot_yaw) + dy * std::sin(robot_yaw);
 
-      // Relative velocity projection to determine if object is approaching
       double rx = -dx;
       double ry = -dy;
       double approach_vel = 0.0;
@@ -489,14 +453,10 @@ bool ImprovedDWALocalPlanner::computeVelocityCommands(
   return true;
 }
 
-// =============================================================================
-// SCORING: Оценка траектории
-// =============================================================================
 double ImprovedDWALocalPlanner::scoreTrajectory(
     Trajectory &traj,
     const std::vector<geometry_msgs::PoseStamped> &local_plan) {
 
-  // 1. Статические препятствия (Costmap)
   base_local_planner::CostmapModel world_model(*(costmap_ros_->getCostmap()));
   double max_footprint_cost = 0.0;
   for (size_t i = 0; i < traj.poses.size(); ++i) {
@@ -517,7 +477,6 @@ double ImprovedDWALocalPlanner::scoreTrajectory(
   geometry_msgs::PoseStamped robot_pose;
   costmap_ros_->getRobotPose(robot_pose);
 
-  // 2. Близость к глобальному плану (Alpha)
   int closest_idx = 0;
   double min_dist_sq = -1.0;
   for (int i = 0; i < (int)local_plan.size(); ++i) {
@@ -540,11 +499,9 @@ double ImprovedDWALocalPlanner::scoreTrajectory(
   traj.debug_path = path_dist_score;
   traj.debug_heading = heading_score;
 
-  // 3. Штраф за близость к статическим препятствиям (Beta)
   double dist_score =
       1.0 - (max_footprint_cost / costmap_2d::INSCRIBED_INFLATED_OBSTACLE);
 
-  // 4. Скорость (Gamma)
   double robot_yaw = tf2::getYaw(robot_pose.pose.orientation);
   double dist_to_goal = std::hypot(
       robot_pose.pose.position.x - global_plan_.back().pose.position.x,
@@ -560,19 +517,9 @@ double ImprovedDWALocalPlanner::scoreTrajectory(
   }
   traj.debug_velocity = velocity_score;
 
-  // 5. ДИНАМИЧЕСКИЙ АНАЛИЗ С УЛУЧШЕНИЯМИ
   double min_safety_score = 1.0;
   double critical_heading_score = 0.0;
   const tracked_obstacle_msgs::TrackedCircle *critical_obs = nullptr;
-
-  // =========================================================================
-  // 6. DYNAMICНЫЕ ПРЕПЯТСТВИЯ — ЕДИНЫЙ МАТЕМАТИЧЕСКИЙ ПОДХОД
-  //
-  // Вместо хардкода (S_MANEUVER, PASS_BEHIND, и т.д.) используем:
-  //   a) calculate_dis_fp — уже даёт safety∈[0,1] для ЛЮБОГО угла атаки
-  //   b) approach_penalty — штраф ∝ скорости сближения с препятствием
-  //   c) rotation_cost   — квадратичный штраф за ω, исключает 360°
-  // =========================================================================
 
   double approach_penalty = 0.0;
 
@@ -582,7 +529,6 @@ double ImprovedDWALocalPlanner::scoreTrajectory(
     double multiplier = getSafetyMultiplier(tracked_obs);
     double safety = calculate_dis_fp(traj, tracked_obs, multiplier);
 
-    // Пропускаем уже обогнанные препятствия, которые далеко позади
     if (is_passed) {
       double dx = tracked_obs.center.x - robot_pose.pose.position.x;
       double dy = tracked_obs.center.y - robot_pose.pose.position.y;
@@ -593,50 +539,40 @@ double ImprovedDWALocalPlanner::scoreTrajectory(
       }
     }
 
-    // Накапливаем минимальную safety (худшее препятствие из всех)
     if (safety < min_safety_score) {
       min_safety_score = safety;
       critical_obs = &tracked_obs;
     }
 
-    // ПОДХОД-ШТРАФ: штраф ∝ компонент скорости объекта НАВСТРЕЧУ роботу.
-    // Это и есть "предиктивное" уклонение — геометрически нейтральное к углу.
-    // Работает одинаково при лобовом столкновении, косом, боковом, и т.д.
     double dx = tracked_obs.center.x - robot_pose.pose.position.x;
     double dy = tracked_obs.center.y - robot_pose.pose.position.y;
     double obs_dist = std::hypot(dx, dy);
 
     if (obs_dist > 0.01 && obs_dist < radar_range_) {
-      // Вектор от робота к объекту (нормализованный)
+
       double to_obs_x = dx / obs_dist;
       double to_obs_y = dy / obs_dist;
-      
-      // Глобальный вектор скорости симулируемой траектории
+
       double robot_vx_global = traj.vx * std::cos(robot_yaw);
       double robot_vy_global = traj.vx * std::sin(robot_yaw);
-      
-      // Скорость робота НАПРАВЛЕННАЯ к объекту
+
       double robot_v_toward = robot_vx_global * to_obs_x + robot_vy_global * to_obs_y;
-      
-      // Скорость объекта, направленная к роботу
-      // (минус, потому что to_obs смотрит от робота к объекту)
+
       double approach_vel = -(tracked_obs.velocity.x * to_obs_x + tracked_obs.velocity.y * to_obs_y);
-      
-      // Нас интересует только сближающийся объект
+
       if (approach_vel > 0.1) {
-          // relative_approach - это общая скорость сближения
+
           double relative_approach = robot_v_toward + approach_vel;
-          
+
           if (relative_approach > 0) {
               double proximity_factor = std::max(0.0, 1.0 - obs_dist / radar_range_);
-              // Штрафуем траекторию за скорость сближения
+
               approach_penalty += relative_approach * proximity_factor * approach_penalty_weight_;
           }
       }
     }
   }
 
-  // Жёсткая блокировка при критической близости
   const double hard_safety_reject = 0.003;
   if (min_safety_score < hard_safety_reject) {
     traj.debug_min_safety = min_safety_score;
@@ -645,12 +581,8 @@ double ImprovedDWALocalPlanner::scoreTrajectory(
     return -100.0 + min_safety_score;
   }
 
-  // ШТРАФ ЗА УГЛОВУЮ СКОРОСТЬ (квадратичный, нет хардкода)
-  // Позволяет умеренно повернуть, но жёстко штрафует широкие дуги/360°
   double rotation_penalty = rotation_cost_ * traj.vth * traj.vth;
 
-  // Итоговая формула — полностью математическая, без состояний:
-  //   path_following + static_safety + velocity + dynamic_safety - approach - rotation
   traj.debug_turning_bonus = -rotation_penalty;
   traj.debug_speed_bonus = -approach_penalty;
   traj.debug_alpha = min_safety_score;
@@ -665,9 +597,6 @@ double ImprovedDWALocalPlanner::scoreTrajectory(
          rotation_penalty;
 }
 
-// =============================================================================
-// HELPER: Оценка направления движения
-// =============================================================================
 double ImprovedDWALocalPlanner::calculate_dis_hv(
     const Trajectory &traj, const geometry_msgs::PoseStamped &robot_pose,
     const tracked_obstacle_msgs::TrackedCircle &obs) {
@@ -680,24 +609,21 @@ double ImprovedDWALocalPlanner::calculate_dis_hv(
                         obs.center.y - robot_pose.pose.position.y);
 
   double eta = std::max(0.0, radar_range_ - d);
-  
+
   double final_yaw = tf2::getYaw(robot_pose.pose.orientation);
   if (!traj.poses.empty()) {
     final_yaw = tf2::getYaw(traj.poses.back().pose.orientation);
   }
-  
+
   double theta = angles::shortest_angular_distance(final_yaw, angle_to_obs);
-  double heading_factor = 0.5 * (1.0 - std::cos(theta)); 
-  
+  double heading_factor = 0.5 * (1.0 - std::cos(theta));
+
   double rel_speed_proxy = std::abs(traj.vx) + obs_speed;
   double ghost_discount = obs.is_ghost ? 0.6 : 1.0;
 
   return eta * rel_speed_proxy * heading_factor * ghost_discount;
 }
 
-// =============================================================================
-// HELPER: Предсказание столкновения (ИСПРАВЛЕНА ЛОГИКА КОРИДОРА)
-// =============================================================================
 double ImprovedDWALocalPlanner::calculate_dis_fp(
     Trajectory &traj, const tracked_obstacle_msgs::TrackedCircle &obs,
     double safety_multiplier) {
@@ -735,40 +661,29 @@ double ImprovedDWALocalPlanner::calculate_dis_fp(
         core_hit = true;
     }
 
-    // ИСПРАВЛЕНА ЛОГИКА КОРИДОРА: Временная проверка вместо пространственной
     if (is_dynamic && !is_passed) {
         double rx = traj.poses[i].pose.position.x - obs.center.x;
         double ry = traj.poses[i].pose.position.y - obs.center.y;
         double dot = rx * obs.velocity.x + ry * obs.velocity.y;
-        
+
         if (dot > 0) {
             double proj_len = dot / v_obs;
-            
-            // КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: Горизонт планирования коридора (corridor_predict_time_)
-            // Робот должен знать о надвигающейся угрозе заранее, даже если она приедет после 2.5с
-            if (proj_len < v_obs * corridor_predict_time_) {
-                double dynamic_core_limit = core_limit + proj_len * 0.05; // Легкое расширение коридора для дальних
 
-                
+            if (proj_len < v_obs * corridor_predict_time_) {
+                double dynamic_core_limit = core_limit + proj_len * 0.05;
+
                 double dist_to_line_sq = (rx * rx + ry * ry) - (dot * dot / obs_v_sq);
-                
-                // ВРЕМЕННАЯ ПРОВЕРКА: Будет ли объект в этой точке ОДНОВРЕМЕННО или робот задержится там?
+
                 double time_for_obj_to_reach = proj_len / v_obs;
-                
-                // Если робот находится в коридоре в момент t, нужно понять, успеет ли он уехать.
-                // Если робот движется быстро и это не конец траектории — он проедет.
+
                 bool robot_will_clear = false;
                 if (std::abs(traj.vx) > corridor_cruising_speed_) {
-                    // Если он проезжает эту точку гораздо раньше, чем приедет объект (запас > safe_crossing_margin_)
+
                     if (t < time_for_obj_to_reach - safe_crossing_margin_) {
-                        robot_will_clear = true; 
+                        robot_will_clear = true;
                     }
                 }
 
-                // ВАЖНО: Если скорость робота близка к нулю (он остановился или стоит), 
-                // он НЕ покинет эту точку. Значит, robot_will_clear = false, и если 
-                // объект едет в эту точку, это НЕИЗБЕЖНЫЙ corridor hit.
-                
                 if (dist_to_line_sq < dynamic_core_limit * dynamic_core_limit) {
                     if (!robot_will_clear) {
                         corridor_hit = true;
@@ -800,7 +715,7 @@ double ImprovedDWALocalPlanner::calculate_dis_fp(
   }
 
   double hard_limit = (obs.radius + robot_radius_ + hard_collision_buffer_) * safety_multiplier;
-  
+
   if (min_dist_sq <= hard_limit * hard_limit) {
     if (start_d2 <= hard_limit * hard_limit) {
         if (collision_idx == 0 || min_dist_sq > start_d2 - 1e-4) {
@@ -813,18 +728,17 @@ double ImprovedDWALocalPlanner::calculate_dis_fp(
     traj.obstacle_pos.y = obs.center.y + obs.velocity.y * collision_time;
     traj.obstacle_pos.z = 0;
     traj.obstacle_start_pos = obs.center;
-    
+
     return 0.0;
   }
 
   double min_dist = std::sqrt(min_dist_sq);
   double soft_limit = (obs.radius + robot_radius_ + safe_clearance_dist_) * safety_multiplier;
-  
+
   if (min_dist < soft_limit) {
     double score = (min_dist - hard_limit) / (soft_limit - hard_limit);
     if (score < 0) score = 0;
 
-    // Штраф за коридор применяется всегда, даже если робот стоит (иначе он просто ждёт столкновения)
     if (corridor_hit) {
       return (0.35 + 0.65 * std::pow(score, 2)) * 0.75;
     }
@@ -835,7 +749,6 @@ double ImprovedDWALocalPlanner::calculate_dis_fp(
     return 1.0;
   }
 
-  // Штраф за дальний коридор применяется всегда
   if (corridor_hit) {
     return 0.7;
   }
@@ -843,9 +756,6 @@ double ImprovedDWALocalPlanner::calculate_dis_fp(
   return 1.0;
 }
 
-// =============================================================================
-// GENERATION: Генерация траектории
-// =============================================================================
 ImprovedDWALocalPlanner::Trajectory
 ImprovedDWALocalPlanner::generateTrajectory(double vx, double vth) {
   Trajectory traj;
@@ -876,9 +786,6 @@ ImprovedDWALocalPlanner::generateTrajectory(double vx, double vth) {
   return traj;
 }
 
-// =============================================================================
-// VIZ: Веер траекторий и маркеры коллизий
-// =============================================================================
 void ImprovedDWALocalPlanner::publishMarkers(
     const std::vector<Trajectory> &trajectories) {
 
@@ -960,9 +867,6 @@ void ImprovedDWALocalPlanner::publishMarkers(
   collision_markers_pub_.publish(collision_markers);
 }
 
-// =============================================================================
-// VIZ: Отображение отслеживаемых объектов
-// =============================================================================
 void ImprovedDWALocalPlanner::publishTrackedObstaclesViz() {
   visualization_msgs::MarkerArray markers;
   visualization_msgs::Marker clear;
@@ -1078,7 +982,7 @@ void ImprovedDWALocalPlanner::publishTrackedObstaclesViz() {
     markers.markers.push_back(soft_zone);
 
     if (v > 0.05 && !is_passed) {
-      // УКОРОЧЕНА ВИЗУАЛИЗАЦИЯ КОРИДОРА: 3.5 секунды вместо 8.5
+
       double core_limit = obs.radius + robot_radius_;
       double yaw = atan2(obs.velocity.y, obs.velocity.x);
 
@@ -1087,19 +991,19 @@ void ImprovedDWALocalPlanner::publishTrackedObstaclesViz() {
       corridor.ns = "tracked_obstacles_corridor";
       corridor.id = obs.memory_id;
       corridor.type = visualization_msgs::Marker::CUBE;
-      // Центр на середине 3.5-секундного отрезка
+
       corridor.pose.position.x = obs.center.x + obs.velocity.x * 1.75;
       corridor.pose.position.y = obs.center.y + obs.velocity.y * 1.75;
       corridor.pose.position.z = 0.01;
-      
+
       tf2::Quaternion q;
       q.setRPY(0, 0, yaw);
       corridor.pose.orientation = tf2::toMsg(q);
-      
-      corridor.scale.x = v * 3.5; // Длина (3.5 секунды * скорость)
+
+      corridor.scale.x = v * 3.5;
       corridor.scale.y = core_limit * 2.0;
       corridor.scale.z = 0.01;
-      
+
       corridor.color.r = 1.0f;
       corridor.color.g = 0.0f;
       corridor.color.b = 0.0f;
@@ -1131,4 +1035,4 @@ void ImprovedDWALocalPlanner::publishTrackedObstaclesViz() {
   tracked_objects_pub_.publish(markers);
 }
 
-} // namespace improved_dwa_local_planner
+} 

@@ -7,7 +7,6 @@ from gazebo_msgs.msg import ModelState
 from gazebo_msgs.srv import SetModelState
 from nav_msgs.msg import Odometry
 
-
 class MoveTwoSpheres:
     def __init__(self):
         rospy.init_node('move_two_spheres_node', anonymous=True)
@@ -15,7 +14,6 @@ class MoveTwoSpheres:
         self.s1_name = rospy.get_param('~s1_name', 'moving_sphere')
         self.s2_name = rospy.get_param('~s2_name', 'moving_sphere_2')
 
-        # Defaults mirror TP_MRVK/mrvk_gazebo/scripts/run_experiment.py
         self.amplitude = float(rospy.get_param('~amplitude', 3.0))
         self.frequency = float(rospy.get_param('~frequency', 0.08))
         self.frequency_s1 = float(rospy.get_param('~frequency_s1', self.frequency * 1.2))
@@ -66,7 +64,6 @@ class MoveTwoSpheres:
             now = rospy.Time.now()
             t = (now - self.start_time).to_sec()
 
-            # Spheres move against each other (same as run_experiment.py)
             x1 = self.amplitude * math.sin(2 * math.pi * self.frequency_s1 * t)
             vx1 = self.amplitude * 2 * math.pi * self.frequency_s1 * math.cos(2 * math.pi * self.frequency_s1 * t)
 
@@ -83,7 +80,6 @@ class MoveTwoSpheres:
             self._publish_odom(self.pub_odom2, now, self.s2_name, x2, self.s2_y_pos, self.z_pos, vx2)
 
             self.rate.sleep()
-
 
 if __name__ == '__main__':
     try:

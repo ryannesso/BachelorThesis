@@ -9,9 +9,7 @@ from typing import Dict, List, Optional
 import matplotlib.pyplot as plt
 import numpy as np
 
-
 DEFAULT_HARD_COLLISION_THRESHOLD = 0.55
-
 
 @dataclass
 class RunSummary:
@@ -31,17 +29,14 @@ class RunSummary:
     experiment_success: bool
     source_dir: str
 
-
 def _to_float(value: str) -> float:
     try:
         return float(value)
     except Exception:
         return float("nan")
 
-
 def _to_bool(value: str) -> bool:
     return str(value).strip().lower() in ("true", "1", "yes")
-
 
 def _to_int_or_none(value: str) -> Optional[int]:
     val = str(value).strip()
@@ -51,7 +46,6 @@ def _to_int_or_none(value: str) -> Optional[int]:
         return int(val)
     except Exception:
         return None
-
 
 def load_summary_csv(path: str, source_dir: str) -> Optional[RunSummary]:
     try:
@@ -80,7 +74,6 @@ def load_summary_csv(path: str, source_dir: str) -> Optional[RunSummary]:
         experiment_success=_to_bool(row.get("experiment_success", "false")),
         source_dir=source_dir,
     )
-
 
 def load_summary_txt(path: str, source_dir: str) -> Optional[RunSummary]:
     try:
@@ -117,7 +110,6 @@ def load_summary_txt(path: str, source_dir: str) -> Optional[RunSummary]:
         source_dir=source_dir,
     )
 
-
 def load_run_summary(run_dir: str) -> Optional[RunSummary]:
     csv_path = os.path.join(run_dir, "summary.csv")
     if os.path.isfile(csv_path):
@@ -131,14 +123,12 @@ def load_run_summary(run_dir: str) -> Optional[RunSummary]:
 
     return None
 
-
 def classify_severity(min_distance_m: float, hard_threshold: float) -> str:
     if not math.isfinite(min_distance_m):
         return "unknown"
     if min_distance_m < hard_threshold:
         return "hard_collision"
     return "no_collision"
-
 
 def aggregate_runs(root_dir: str) -> List[RunSummary]:
     runs: List[RunSummary] = []
@@ -150,7 +140,6 @@ def aggregate_runs(root_dir: str) -> List[RunSummary]:
         if summary:
             runs.append(summary)
     return runs
-
 
 def write_aggregate_csv(output_path: str, runs: List[RunSummary], severity_by_run: Dict[str, str]) -> None:
     fields = [
@@ -198,7 +187,6 @@ def write_aggregate_csv(output_path: str, runs: List[RunSummary], severity_by_ru
                     "source_dir": run.source_dir,
                 }
             )
-
 
 def write_aggregate_txt(
     output_path: str,
@@ -251,7 +239,6 @@ def write_aggregate_txt(
                         sev,
                     )
                 )
-
 
 def plot_aggregate(output_path: str, runs: List[RunSummary], severity_by_run: Dict[str, str], hard_threshold: float) -> None:
     if not runs:
@@ -306,7 +293,6 @@ def plot_aggregate(output_path: str, runs: List[RunSummary], severity_by_run: Di
     fig.savefig(output_path, dpi=300)
     plt.close(fig)
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Aggregate summary.csv/summary.txt in bp_ok/9_sph")
     parser.add_argument(
@@ -352,7 +338,6 @@ def main() -> None:
     )
 
     print("Aggregate summary written to: {}".format(output_dir))
-
 
 if __name__ == "__main__":
     main()

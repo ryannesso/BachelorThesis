@@ -9,7 +9,6 @@ from gazebo_msgs.srv import SetModelState
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal
 from nav_msgs.msg import Odometry
 
-
 class FiveSpheresRandomController:
     def __init__(self):
         rospy.init_node("five_spheres_random_controller")
@@ -28,25 +27,21 @@ class FiveSpheresRandomController:
         self.speed_max = rospy.get_param("~speed_max", 1.55)
         self.waypoint_tolerance = rospy.get_param("~waypoint_tolerance", 0.15)
 
-        # Увеличено время релаксации: сферы будут менять направление ОЧЕНЬ плавно (как тяжелые корабли)
         self.relaxation_time = rospy.get_param("~relaxation_time", 3.0)
-        # Сильно снижено ускорение: они физически не смогут "дернуться" в сторону
+
         self.max_accel = rospy.get_param("~max_accel", 0.4)
         self.speed_hard_cap = rospy.get_param("~speed_hard_cap", 1.2)
-        # Убран случайный шум
+
         self.noise_accel = rospy.get_param("~noise_accel", 0.0)
 
-        # ОГРОМНЫЙ радиус избегания друг друга:
-        # Так как они неповоротливы, они должны начинать уворачиваться друг от друга очень-очень заранее!
         self.neighbor_radius = rospy.get_param("~neighbor_radius", 4.0)
         self.separation_distance = rospy.get_param("~separation_distance", 3.0)
-        # Отталкивание мягкое и плавное
+
         self.separation_gain = rospy.get_param("~separation_gain", 1.0)
 
         self.wall_buffer = rospy.get_param("~wall_buffer", 1.5)
         self.wall_gain = rospy.get_param("~wall_gain", 1.0)
 
-        # Реже меняют цель (едут по предсказуемым длинным прямым/дугам)
         self.repath_min = rospy.get_param("~repath_min", 6.0)
         self.repath_max = rospy.get_param("~repath_max", 12.0)
         self.crossing_bias = rospy.get_param("~crossing_bias", 0.6)
@@ -82,7 +77,6 @@ class FiveSpheresRandomController:
         rospy.loginfo("[five_spheres] Waiting for move_base action server...")
         self.move_base_client.wait_for_server()
 
-        # Publishers for recording
         self.odom_pubs = {}
         for name in self.sphere_names:
             self.odom_pubs[name] = rospy.Publisher(f"/{name}/odom", Odometry, queue_size=10)
@@ -105,7 +99,7 @@ class FiveSpheresRandomController:
         return now_t + random.uniform(self.repath_min, self.repath_max)
 
     def _new_target(self, current_x, current_y):
-        # Bias toward crossing trajectories so agents often traverse the robot corridor.
+
         if random.random() < self.crossing_bias:
             if current_x < 0.5 * (self.area_x_min + self.area_x_max):
                 tx = random.uniform(self.area_x_max - 1.2, self.area_x_max - 0.2)
@@ -188,25 +182,24 @@ class FiveSpheresRandomController:
             pass
 
     def _model_states_callback(self, msg):
-        # Find robot in Gazebo model states and publish as Ground Truth
-        robot_name = "robot" 
+
+        robot_name = "robot"
         if robot_name in msg.name:
             idx = msg.name.index(robot_name)
-            
+
             gt_odom = Odometry()
             gt_odom.header.stamp = rospy.Time.now()
             gt_odom.header.frame_id = "world"
             gt_odom.child_frame_id = "base_link"
             gt_odom.pose.pose = msg.pose[idx]
             gt_odom.twist.twist = msg.twist[idx]
-            
+
             self.robot_gt_pub.publish(gt_odom)
 
     def _social_forces(self, name, s):
         fx = 0.0
         fy = 0.0
 
-        # Inter-agent repulsion.
         for other_name, o in self.spheres.items():
             if other_name == name:
                 continue
@@ -216,19 +209,15 @@ class FiveSpheresRandomController:
             if d < 1e-4 or d > self.neighbor_radius:
                 continue
 
-            # Stronger push when too close.
             if d < self.separation_distance:
-                # Radial force (pushes them directly apart)
+
                 k_rad = self.separation_gain * (self.separation_distance - d) / self.separation_distance
-                
-                # Tangential force (makes them slide past each other instead of head-on collisions)
-                # We use a simple cross product rule to make them rotate around each other
+
                 k_tan = k_rad * 0.8
-                
+
                 fx += k_rad * (dx / d) - k_tan * (dy / d)
                 fy += k_rad * (dy / d) + k_tan * (dx / d)
 
-        # Boundary soft forces.
         dl = s["x"] - self.area_x_min
         dr = self.area_x_max - s["x"]
         db = s["y"] - self.area_y_min
@@ -243,7 +232,6 @@ class FiveSpheresRandomController:
         if dt < self.wall_buffer:
             fy -= self.wall_gain * (self.wall_buffer - dt) / self.wall_buffer
 
-        # Small random perturbation for less robotic trajectories.
         fx += random.uniform(-self.noise_accel, self.noise_accel)
         fy += random.uniform(-self.noise_accel, self.noise_accel)
         return fx, fy
@@ -272,7 +260,7 @@ class FiveSpheresRandomController:
         return ux * s["pref_speed"], uy * s["pref_speed"]
 
     def _enforce_bounds(self, s):
-        # Reflect gently from hard borders.
+
         if s["x"] < self.area_x_min:
             s["x"] = self.area_x_min
             s["vx"] = abs(s["vx"]) * 0.25
@@ -327,7 +315,6 @@ class FiveSpheresRandomController:
 
                 self._apply_state(name, s["x"], s["y"], s["vx"], s["vy"], s["yaw"])
 
-                # Publish Odometry for rosbag recording
                 odom = Odometry()
                 odom.header.stamp = rospy.Time.now()
                 odom.header.frame_id = "world"
@@ -342,7 +329,6 @@ class FiveSpheresRandomController:
                 self.odom_pubs[name].publish(odom)
 
             rate.sleep()
-
 
 if __name__ == "__main__":
     try:

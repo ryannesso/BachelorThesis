@@ -9,7 +9,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-
 @dataclass
 class AggregateStats:
     total_runs: int
@@ -23,7 +22,6 @@ class AggregateStats:
     min_of_min_distance_m: float
     avg_collision_time_s: float
 
-
 def _to_float(value: Optional[str]) -> float:
     if value is None:
         return float("nan")
@@ -32,7 +30,6 @@ def _to_float(value: Optional[str]) -> float:
     except Exception:
         return float("nan")
 
-
 def _to_int(value: Optional[str]) -> int:
     if value is None:
         return 0
@@ -40,7 +37,6 @@ def _to_int(value: Optional[str]) -> int:
         return int(float(value))
     except Exception:
         return 0
-
 
 def _parse_aggregate_summary(path: str) -> AggregateStats:
     kv = {}
@@ -63,7 +59,6 @@ def _parse_aggregate_summary(path: str) -> AggregateStats:
         min_of_min_distance_m=_to_float(kv.get("Min of min distance [m]")),
         avg_collision_time_s=_to_float(kv.get("Avg collision time [s]")),
     )
-
 
 def _combine_stats(stats_list: List[AggregateStats]) -> AggregateStats:
     total_runs = sum(s.total_runs for s in stats_list)
@@ -105,7 +100,6 @@ def _combine_stats(stats_list: List[AggregateStats]) -> AggregateStats:
         avg_collision_time_s=avg_collision_time_s,
     )
 
-
 def _plot_compare(out_path: str, base: AggregateStats, improved: AggregateStats, base_label: str, improved_label: str) -> None:
     metrics = [
         ("Collision rate", base.runs_with_collision / base.total_runs if base.total_runs else float("nan"),
@@ -138,7 +132,6 @@ def _plot_compare(out_path: str, base: AggregateStats, improved: AggregateStats,
     fig.savefig(out_path, dpi=300)
     plt.close(fig)
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare aggregate summaries and plot a bar chart")
     parser.add_argument("--baseline", nargs="+", required=True, help="Aggregate summary txt files for baseline")
@@ -154,7 +147,6 @@ def main() -> None:
     out_path = os.path.abspath(args.out)
     _plot_compare(out_path, base_stats, imp_stats, args.baseline_label, args.improved_label)
     print("Wrote:", out_path)
-
 
 if __name__ == "__main__":
     main()

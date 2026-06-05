@@ -54,5 +54,5 @@ private:
   const double COS_CAMERA_PITCH = cos(CAMERA_PITCH);
   const double SIN_CAMERA_PITCH = sin(CAMERA_PITCH);
 };
-} // namespace costmap_2d
+}
 #endif

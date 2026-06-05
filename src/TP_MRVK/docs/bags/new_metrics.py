@@ -10,7 +10,6 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import rosbag
 
-
 @dataclass
 class RunMetrics:
     algorithm: str
@@ -31,33 +30,27 @@ class RunMetrics:
     max_linear_v: float
     avg_abs_angular_w: float
 
-
 def quat_to_yaw(q) -> float:
     return math.atan2(
         2.0 * (q.w * q.z + q.x * q.y),
         1.0 - 2.0 * (q.y * q.y + q.z * q.z),
     )
 
-
 def invert_transform(tx: float, ty: float, yaw: float) -> Tuple[float, float, float]:
     c = math.cos(yaw)
     s = math.sin(yaw)
     return -c * tx - s * ty, s * tx - c * ty, -yaw
-
 
 def apply_transform(x: float, y: float, tx: float, ty: float, yaw: float) -> Tuple[float, float]:
     c = math.cos(yaw)
     s = math.sin(yaw)
     return tx + c * x - s * y, ty + s * x + c * y
 
-
 def finite_nanmin(values: np.ndarray) -> float:
     return float(np.nanmin(values)) if np.isfinite(values).any() else float("nan")
 
-
 def finite_nanmean(values: np.ndarray) -> float:
     return float(np.nanmean(values)) if np.isfinite(values).any() else float("nan")
-
 
 def get_latest_tf(tf_odom_map: List[Tuple[float, float, float, float]], ts: float) -> Tuple[float, float, float, float]:
     times = np.array([item[0] for item in tf_odom_map], dtype=float)
@@ -65,7 +58,6 @@ def get_latest_tf(tf_odom_map: List[Tuple[float, float, float, float]], ts: floa
     if idx < 0:
         idx = 0
     return tf_odom_map[idx]
-
 
 def goal_to_world(
     goal_xy: Optional[Tuple[float, float]],
@@ -99,7 +91,6 @@ def goal_to_world(
         init_y + goal_x_odom * s + goal_y_odom * c,
     )
 
-
 def read_goal_from_bag(bag_path: str) -> Optional[Tuple[Tuple[float, float], Optional[str]]]:
     with rosbag.Bag(bag_path) as bag:
         for topic, msg, _ in bag.read_messages(topics=["/move_base/current_goal", "/move_base/goal"]):
@@ -114,7 +105,6 @@ def read_goal_from_bag(bag_path: str) -> Optional[Tuple[Tuple[float, float], Opt
                 ), frame
     return None
 
-
 def infer_common_goal(jobs: List[Tuple[str, str]]) -> Optional[Tuple[Tuple[float, float], Optional[str], str]]:
     for _, bag_path in jobs:
         goal = read_goal_from_bag(bag_path)
@@ -122,7 +112,6 @@ def infer_common_goal(jobs: List[Tuple[str, str]]) -> Optional[Tuple[Tuple[float
             goal_xy, goal_frame = goal
             return goal_xy, goal_frame, bag_path
     return None
-
 
 def read_bag_metrics(
     bag_path: str,
@@ -271,7 +260,6 @@ def read_bag_metrics(
         avg_abs_angular_w=finite_nanmean(np.abs(r_w)),
     )
 
-
 def find_bags(path: str) -> List[str]:
     if not path:
         return []
@@ -284,17 +272,14 @@ def find_bags(path: str) -> List[str]:
                 bags.append(os.path.join(root, name))
     return sorted(bags)
 
-
 def find_bags_many(paths: List[str]) -> List[str]:
     bags = []
     for path in paths:
         bags.extend(find_bags(path))
     return sorted(dict.fromkeys(bags))
 
-
 def fmt_float(value: float, digits: int = 3) -> str:
     return "" if not np.isfinite(value) else f"{value:.{digits}f}"
-
 
 def write_runs_csv(metrics: List[RunMetrics], path: str) -> None:
     fields = [
@@ -340,7 +325,6 @@ def write_runs_csv(metrics: List[RunMetrics], path: str) -> None:
                 "avg_abs_angular_w": fmt_float(m.avg_abs_angular_w, 3),
             })
 
-
 def summarize(group: List[RunMetrics]) -> Dict[str, float]:
     n = len(group)
     if n == 0:
@@ -360,7 +344,6 @@ def summarize(group: List[RunMetrics]) -> Dict[str, float]:
         "avg_collision_time_s": float(np.nanmean([m.collision_time_s for m in group])),
     }
 
-
 def rank_values(values: List[float]) -> List[float]:
     indexed = sorted(enumerate(values), key=lambda item: item[1])
     ranks = [0.0] * len(values)
@@ -374,7 +357,6 @@ def rank_values(values: List[float]) -> List[float]:
             ranks[indexed[k][0]] = avg_rank
         i = j + 1
     return ranks
-
 
 def mann_whitney_asymptotic(a: List[float], b: List[float]) -> Tuple[float, float, float, float]:
     a_clean = [float(x) for x in a if np.isfinite(x)]
@@ -402,7 +384,6 @@ def mann_whitney_asymptotic(a: List[float], b: List[float]) -> Tuple[float, floa
     p_value = math.erfc(abs(z) / math.sqrt(2.0))
     return u_a, u_b, z, p_value
 
-
 def fisher_exact_2x2(a: int, b: int, c: int, d: int) -> Tuple[float, float]:
     row_1 = a + b
     row_2 = c + d
@@ -427,7 +408,6 @@ def fisher_exact_2x2(a: int, b: int, c: int, d: int) -> Tuple[float, float]:
     odds_ratio = (a * d) / (b * c) if b * c else float("inf")
     return odds_ratio, p_value
 
-
 def chi_square_2x2(a: int, b: int, c: int, d: int) -> Tuple[float, float]:
     total = a + b + c + d
     denominator = (a + b) * (c + d) * (a + c) * (b + d)
@@ -436,7 +416,6 @@ def chi_square_2x2(a: int, b: int, c: int, d: int) -> Tuple[float, float]:
     statistic = total * (a * d - b * c) ** 2 / denominator
     p_value = math.erfc(math.sqrt(statistic / 2.0))
     return statistic, p_value
-
 
 def try_stats_tests(base: List[RunMetrics], improved: List[RunMetrics]) -> List[str]:
     try:
@@ -501,7 +480,6 @@ def try_stats_tests(base: List[RunMetrics], improved: List[RunMetrics]) -> List[
     lines.append(f"collision_rate: Fisher exact p={collision_p:.4g}; chi-square p={chi_collision_p:.4g}")
     return lines
 
-
 def write_report(metrics: List[RunMetrics], report_path: str) -> None:
     algorithms = sorted(set(m.algorithm for m in metrics))
     groups = {alg: [m for m in metrics if m.algorithm == alg] for alg in algorithms}
@@ -539,7 +517,6 @@ def write_report(metrics: List[RunMetrics], report_path: str) -> None:
             f.write("\n## Statistical tests\n\n")
             for line in try_stats_tests(groups["DWA"], groups["improved_DWA"]):
                 f.write(f"- {line}\n")
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Extract DWA metrics from ROS bag files.")
@@ -626,7 +603,6 @@ def main() -> None:
     write_report(metrics, args.report_md)
     print(f"Wrote {args.output_csv}")
     print(f"Wrote {args.report_md}")
-
 
 if __name__ == "__main__":
     main()

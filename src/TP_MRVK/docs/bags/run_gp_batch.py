@@ -4,7 +4,6 @@ import glob
 import os
 import subprocess
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run gp.py for bags in a directory")
     parser.add_argument(
@@ -54,7 +53,6 @@ def main() -> None:
         )
 
     print(f"Done. Results in: {output_root}")
-
 
 if __name__ == "__main__":
     main()

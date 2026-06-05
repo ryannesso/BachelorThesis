@@ -60,7 +60,6 @@ public:
     ROS_INFO("[PathDetector] Initialized Fast & Safe DTree ML ray-caster.");
   }
 
-  // ОБНОВЛЕННЫЙ SKAN: Теперь он сам спрашивает ML модель на ходу!
   cv::Mat run_scan(const cv::Ptr<cv::ml::DTrees> &ml_model,
                    const cv::Mat &lab_img, const cv::Mat &edges,
                    const cv::Mat &texture, int horizon, int bottom,
@@ -72,8 +71,6 @@ public:
     int current_center_x = center_x;
     int narrow_count = 0;
 
-    // Резервируем память один раз (спасает от сборщика мусора и ускоряет
-    // работу)
     cv::Mat ml_sample(1, 4, CV_32F);
     float *s_ptr = ml_sample.ptr<float>(0);
 
@@ -83,12 +80,10 @@ public:
       int left_x = current_center_x;
       int right_x = current_center_x;
 
-      // --- Скан влево ---
       while (left_x > 2 && (current_center_x - left_x) < max_half_width) {
         if (edges.at<uchar>(y, left_x) > 0)
-          break; // Жесткий край (бордюр)
+          break;
 
-        // ML Проверка конкретного пикселя (БЫСТРО и БЕЗ ОШИБОК ПАМЯТИ)
         if (ml_model->isTrained()) {
           cv::Vec3b p = lab_img.at<cv::Vec3b>(y, left_x);
           s_ptr[0] = p[0];
@@ -96,7 +91,6 @@ public:
           s_ptr[2] = p[2];
           s_ptr[3] = texture.at<float>(y, left_x);
 
-          // Если ML предсказывает 0 (Не дорога), прекращаем скан
           if (ml_model->predict(ml_sample) < 0.5f)
             break;
         }
@@ -104,7 +98,6 @@ public:
         left_x--;
       }
 
-      // --- Скан вправо ---
       while (right_x < w - 3 && (right_x - current_center_x) < max_half_width) {
         if (edges.at<uchar>(y, right_x) > 0)
           break;
@@ -123,7 +116,6 @@ public:
         right_x++;
       }
 
-      // Защита от тупиков: если проезд стал слишком узким
       if (right_x - left_x < w * 0.08) {
         narrow_count++;
         if (narrow_count > 10)
@@ -136,7 +128,6 @@ public:
         narrow_count = 0;
       }
 
-      // РАСШИРЕНИЕ МАСКИ: добавляем запас ширины
       int expand = (int)(max_half_width * 0.20f) + 20;
       left_bounds.push_back(cv::Point(std::max(0, left_x - expand), y));
       right_bounds.push_back(cv::Point(std::min(w - 1, right_x + expand), y));
@@ -172,14 +163,12 @@ public:
     cv::Mat gray, edges;
     cv::cvtColor(clean_img, gray, cv::COLOR_BGR2GRAY);
 
-    // Карта текстур
     cv::Mat sobel_x, sobel_y, texture;
     cv::Sobel(gray, sobel_x, CV_32F, 1, 0, 3);
     cv::Sobel(gray, sobel_y, CV_32F, 0, 1, 3);
     cv::magnitude(sobel_x, sobel_y, texture);
     cv::GaussianBlur(texture, texture, cv::Size(21, 21), 0);
 
-    // Контуры
     cv::Canny(gray, edges, edge_thresh_, edge_thresh_ * 2.5);
     cv::dilate(edges, edges,
                cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3)));
@@ -191,7 +180,6 @@ public:
     int bottom = (int)(h * mask_b_y / 100.0f) - 10;
     int center_x = w / 2;
 
-    // --- MACHINE LEARNING (ОБУЧЕНИЕ ТОЛЬКО) ---
     int r_w = 80, r_h = 40;
     int rx = std::max(0, center_x - r_w / 2);
     int ry = std::max(0, std::min(h - 1, bottom - r_h));
@@ -212,20 +200,17 @@ public:
         obs_count++;
     }
 
-    // ВАЖНО: Создаем "свежее" дерево на каждом кадре для избежания утечек
-    // памяти OpenCV!
     dtree_ = cv::ml::DTrees::create();
     dtree_->setMaxDepth(8);
     dtree_->setMinSampleCount(5);
 
-    // Жесткая защита от сбоев (Обучаемся только если видно небо и дорогу)
     if (road_count > 10 && obs_count > 10) {
       int n_samples = road_count + obs_count;
       cv::Mat training_data(n_samples, 4, CV_32F);
       cv::Mat labels(n_samples, 1, CV_32S);
 
       int s_idx = 0;
-      // Дорога (Метка 1)
+
       for (int y = ry; y < ry + act_r_h; y += 2) {
         for (int x = rx; x < rx + act_r_w; x += 2) {
           cv::Vec3b p = lab_img.at<cv::Vec3b>(y, x);
@@ -238,7 +223,6 @@ public:
         }
       }
 
-      // Препятствия/Небо (Метка 0)
       for (int y = obs_y; y < horizon_clmp; y += 3) {
         for (int x = 0; x < w; x += 5) {
           cv::Vec3b p = lab_img.at<cv::Vec3b>(y, x);
@@ -256,7 +240,6 @@ public:
       dtree_->train(tData);
     }
 
-    // Запускаем ML скан!
     cv::Mat current_mask = run_scan(dtree_, lab_img, edges, texture, horizon,
                                     bottom, center_x, w, h);
 
@@ -311,7 +294,6 @@ public:
     }
     grid_pub_.publish(grid);
 
-    // Визуализация
     cv::Mat green_overlay(img.size(), CV_8UC3, cv::Scalar(0, 255, 0));
     cv::Mat result = img.clone();
     cv::addWeighted(result, 1.0, green_overlay, 0.4, 0, result, -1);

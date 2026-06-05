@@ -16,10 +16,6 @@
 #include <vector>
 #include <visualization_msgs/MarkerArray.h>
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DATA STRUCTURES
-// ─────────────────────────────────────────────────────────────────────────────
-
 struct Cluster {
   std::vector<int>   indices;
   std::vector<float> xs;
@@ -42,15 +38,10 @@ struct FilterTarget {
   float radius;
 };
 
-// Buffered scan for delayed SLAM publishing (Approach 3)
 struct BufferedScan {
   sensor_msgs::LaserScan scan;
   ros::Time              receive_time;
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SCAN CLEANER
-// ─────────────────────────────────────────────────────────────────────────────
 
 class ScanCleaner {
 public:
@@ -67,13 +58,11 @@ public:
     pnh.param("max_cluster_span",   max_cluster_span_,   1.5);
     pnh.param("dilation_rays",      dilation_rays_,      3);
 
-    // ── APPROACH 1: Агрессивная SLAM-фильтрация ──────────────────────────
-    pnh.param("slam_radius_mult",         slam_radius_mult_,         3.0);  // множитель радиуса для SLAM
-    pnh.param("slam_prediction_horizon",  slam_prediction_horizon_,  0.5);  // сек предиктивной экстраполяции
-    pnh.param("slam_extra_dilation",      slam_extra_dilation_,      5);    // доп. лучей дилатации для SLAM
+    pnh.param("slam_radius_mult",         slam_radius_mult_,         3.0);
+    pnh.param("slam_prediction_horizon",  slam_prediction_horizon_,  0.5);
+    pnh.param("slam_extra_dilation",      slam_extra_dilation_,      5);
 
-    // ── APPROACH 3: Задержка подачи сканов в SLAM ────────────────────────
-    pnh.param("slam_delay",              slam_delay_,               0.35); // сек задержки буфера
+    pnh.param("slam_delay",              slam_delay_,               0.35);
 
     scan_sub_      = nh_.subscribe("/scan",      1, &ScanCleaner::scanCallback,      this);
     obstacles_sub_ = nh_.subscribe("/obstacles", 1, &ScanCleaner::obstaclesCallback, this);
@@ -106,22 +95,17 @@ private:
   double max_cluster_span_;
   int    dilation_rays_;
 
-  // Approach 1: SLAM-specific parameters
   double slam_radius_mult_;
   double slam_prediction_horizon_;
   int    slam_extra_dilation_;
 
-  // Approach 3: Delay buffer
   double slam_delay_;
   std::deque<BufferedScan> slam_buffer_;
-
 
   obstacle_detector::Obstacles       latest_obs_msg_;
   std::vector<SpatialMemory>         memories_;
   int                                memory_id_counter_;
   bool                               has_obstacles_;
-
-  // ───────────────────────────────────────────────────────────────── helpers ──
 
   float distToSegment(float px, float py,
                       float x1, float y1, float x2, float y2) {
@@ -132,9 +116,6 @@ private:
     return std::hypot(px - (x1 + t*(x2-x1)), py - (y1 + t*(y2-y1)));
   }
 
-  // ──────────────────────────────────────────────── apply filter to scan ────
-  // Generic function that applies a list of FilterTargets to a scan.
-  // radius_multiplier scales all target radii, extra_dilation adds rays.
   void applyFilter(sensor_msgs::LaserScan &scan_out,
                    const sensor_msgs::LaserScan &scan_in,
                    const std::vector<FilterTarget> &targets,
@@ -239,11 +220,6 @@ private:
     }
   }
 
-  // ──────────────────────────────────────────────── build targets ────────────
-  // Build filter targets from current memories. Parameters control how
-  // aggressively we filter:
-  //   radius_scale   — multiplier for the effective radius
-  //   prediction_sec — extra forward-prediction horizon (seconds)
   std::vector<FilterTarget> buildTargets(
       const sensor_msgs::LaserScan::ConstPtr &scan_in,
       const std::string &laser_frame,
@@ -310,10 +286,8 @@ private:
           best_match = &memories_.back();
         }
 
-        // Эффективный радиус фильтрации
         float effective_radius = r + std::min(speed * 0.3f, 0.4f);
 
-        // Применяем масштаб (для SLAM будет radius_scale > 1)
         effective_radius *= radius_scale;
 
         geometry_msgs::Point p_start = circle.center;
@@ -339,19 +313,15 @@ private:
     return targets;
   }
 
-  // ──────────────────────────────────────────────────────── obstacles callback ──
-
   void obstaclesCallback(const obstacle_detector::Obstacles::ConstPtr &msg) {
     latest_obs_msg_ = *msg;
     has_obstacles_  = true;
   }
 
-  // ──────────────────────────────────────────────────────────── scan callback ──
-
   void scanCallback(const sensor_msgs::LaserScan::ConstPtr &scan_in) {
     if (!has_obstacles_) {
       filtered_pub_.publish(scan_in);
-      // Для SLAM тоже публикуем без фильтрации (нет данных о препятствиях)
+
       slam_pub_.publish(scan_in);
       return;
     }
@@ -363,16 +333,14 @@ private:
     double dt_msg = std::max(0.0,
         std::min((scan_time - latest_obs_msg_.header.stamp).toSec(), 0.5));
 
-    // ── Mark all memories as not-updated for this frame
     for (auto &m : memories_)
       m.updated_this_frame = false;
 
-    // ── ЭТАП 1: Построить таргеты для COSTMAP (стандартная фильтрация) ────
     std::vector<std::pair<float,float>> dynamic_points;
     std::vector<FilterTarget> costmap_targets = buildTargets(
         scan_in, laser_frame, obs_frame, scan_time, dt_msg,
-      1.0f,   // radius_scale = 1 (нормальный)
-      0.0f,   // prediction = 0 (нет доп. предикции)
+      1.0f,
+      0.0f,
         &dynamic_points);
 
     for (auto it = memories_.begin(); it != memories_.end(); ) {
@@ -383,41 +351,29 @@ private:
       ++it;
     }
 
-    // ── ЭТАП 2: Фильтрация для COSTMAP ───────────────────────────────────
     sensor_msgs::LaserScan scan_out = *scan_in;
     applyFilter(scan_out, *scan_in, costmap_targets, 1.0f, 0);
     filtered_pub_.publish(scan_out);
 
-    // ── ЭТАП 3: Построить АГРЕССИВНЫЕ таргеты для SLAM ───────────────────
-    // Reset updated flags — buildTargets modifies them, we need fresh pass
-    // for SLAM targets. But memories are already updated, so we just rebuild
-    // targets with different parameters.
     std::vector<FilterTarget> slam_targets = buildSlamTargets(
         scan_in, laser_frame, obs_frame, scan_time, dt_msg);
 
-    // ── ЭТАП 4: Создать SLAM-скан и поместить в буфер задержки ───────────
     sensor_msgs::LaserScan scan_slam = *scan_in;
     applyFilter(scan_slam, *scan_in, slam_targets,
                 (float)slam_radius_mult_, slam_extra_dilation_);
 
-    // Помещаем в буфер задержки (Approach 3)
     BufferedScan bs;
     bs.scan = scan_slam;
     bs.receive_time = ros::Time::now();
     slam_buffer_.push_back(bs);
 
-    // Публикуем задержанные сканы
     flushSlamBuffer();
 
-    // ── Публикации ───────────────────────────────────────────────────────
     publishTrackedObstacles(scan_time, obs_frame);
     publishVisualization(costmap_targets, memories_, laser_frame, obs_frame, scan_time);
     publishDynamicMask(dynamic_points, scan_in, laser_frame, scan_time);
   }
 
-  // ──────────────────────────────────── SLAM-specific target builder ────────
-  // Uses current memories (already updated by costmap buildTargets) to create
-  // more aggressive filter targets for SLAM stream
   std::vector<FilterTarget> buildSlamTargets(
       const sensor_msgs::LaserScan::ConstPtr &scan_in,
       const std::string &laser_frame,
@@ -431,7 +387,6 @@ private:
       float speed = std::hypot(m.vx, m.vy);
       bool is_moving = (speed > (float)speed_threshold_);
 
-      // Базовый радиус с агрессивным запасом
       float effective_radius = m.radius + std::min(speed * 0.3f, 0.4f);
 
       geometry_msgs::Point p_start;
@@ -441,7 +396,7 @@ private:
 
       geometry_msgs::Point p_end = p_start;
       if (is_moving) {
-        // Предиктивная экстраполяция — дальше чем для costmap
+
         float forward_time = (float)dt_msg + 0.15f + (float)slam_prediction_horizon_;
         p_end.x += m.vx * forward_time;
         p_end.y += m.vy * forward_time;
@@ -457,10 +412,6 @@ private:
     return targets;
   }
 
-  // ──────────────────────────────────── Approach 3: Delayed SLAM buffer ─────
-  // Flush scans from the buffer that have waited long enough.
-  // Before publishing, re-filter each buffered scan with CURRENT obstacle
-  // knowledge (which is more complete than when the scan was received).
   void flushSlamBuffer() {
     ros::Time now = ros::Time::now();
     ros::Duration delay(slam_delay_);
@@ -468,13 +419,8 @@ private:
     while (!slam_buffer_.empty()) {
       BufferedScan &front = slam_buffer_.front();
       if ((now - front.receive_time) < delay)
-        break;  // Not ready yet
+        break;
 
-      // ── Re-filter with current knowledge ──
-      // The key insight: by the time we publish this scan, the obstacle_tracker
-      // has had extra time to classify objects. We apply CURRENT memories to the
-      // OLD scan for maximum accuracy.
-      // The scan was already filtered once; we apply a second pass with current data.
       if (has_obstacles_) {
         std::string laser_frame = front.scan.header.frame_id;
         std::string obs_frame   = latest_obs_msg_.header.frame_id;
@@ -482,7 +428,7 @@ private:
 
         std::vector<FilterTarget> current_targets;
         for (const auto &m : memories_) {
-          // Use memory positions extrapolated to the buffered scan's time
+
           double dt = std::max(0.0, (scan_time - m.last_seen).toSec());
           float ex = m.x + m.vx * (float)std::max(0.0, std::min(dt, 2.0));
           float ey = m.y + m.vy * (float)std::max(0.0, std::min(dt, 2.0));
@@ -514,8 +460,6 @@ private:
       slam_buffer_.pop_front();
     }
   }
-
-  // ──────────────────────────────────────────────────────────── publishers ────
 
   void publishDynamicMask(const std::vector<std::pair<float,float>> &points,
                           const sensor_msgs::LaserScan::ConstPtr &scan_in,
@@ -600,7 +544,7 @@ private:
                             ros::Time          stamp) {
     visualization_msgs::MarkerArray msg;
     visualization_msgs::Marker clear;
-    clear.action = 3; // DELETEALL
+    clear.action = 3;
     msg.markers.push_back(clear);
 
     int marker_id = 0;

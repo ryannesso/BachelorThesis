@@ -10,16 +10,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rosbag
 
-# ================= НАСТРОЙКИ =================
 BAG_FILE = '/home/ryannesso/catkin_ws/src/TP_MRVK/docs/bags/bp_ok/cohead_dwa/cohead_dwa.bag'
-ROBOT_RADIUS = 0.3  # Укажите радиус вашего робота (в метрах)
-SPHERE_RADIUS = 0.3  # Укажите радиус сфер (в метрах)
-SAFETY_MARGIN = 0.1  # Запас безопасности
-# Линия столкновения: если график упадет ниже этой цифры - была авария
+ROBOT_RADIUS = 0.3
+SPHERE_RADIUS = 0.3
+SAFETY_MARGIN = 0.1
+
 COLLISION_THRESHOLD = ROBOT_RADIUS + SPHERE_RADIUS
 SAFE_DISTANCE = COLLISION_THRESHOLD + SAFETY_MARGIN
-USE_TF_FOR_MAP = True  # Если есть /tf с map<->odom, используем для выравнивания карты
-# =============================================
+USE_TF_FOR_MAP = True
 
 def quat_to_yaw(q):
     return math.atan2(
@@ -41,7 +39,6 @@ def apply_transform(x, y, tx, ty, yaw):
     out_x = tx + c * x - s * y
     out_y = ty + s * x + c * y
     return out_x, out_y
-
 
 def write_aggregate_summary(output_root: str) -> None:
     runs = []
@@ -154,46 +151,42 @@ def main():
     print(f"Открытие файла {bag_path}...")
     bag = rosbag.Bag(bag_path)
 
-    # Хранилища для данных
     robot = {'t': [], 'x': [], 'y': [], 'v':[], 'w': [], 'x_odom': [], 'y_odom': []}
-    # Инициализируем хранилище для 9 сфер (от 1 до 9 включительно)
+
     spheres = {i: {'t': [], 'x': [], 'y':[]} for i in range(1, 10)}
-    
+
     slam_map_msg = None
     global_costmap_msg = None
     tf_odom_map = []
     goal_xy = None
     goal_frame = None
 
-    # 1. Чтение данных из bag-файла
     for topic, msg, t in bag.read_messages():
         if topic == '/odometry/filtered':
             robot['t'].append(t.to_sec())
-            
+
             orig_x = msg.pose.pose.position.x
             orig_y = msg.pose.pose.position.y
             robot['x_odom'].append(orig_x)
             robot['y_odom'].append(orig_y)
-            
-            # Поворот и смещение из robot.launch (передается через аргументы)
+
             init_x = args.init_x
             init_y = args.init_y
             init_yaw = args.init_yaw
-            
-            # Матрица поворота + смещение из локальной одометрии (0,0) в глобальные координаты Gazebo
+
             world_x = init_x + orig_x * np.cos(init_yaw) - orig_y * np.sin(init_yaw)
             world_y = init_y + orig_x * np.sin(init_yaw) + orig_y * np.cos(init_yaw)
-            
+
             robot['x'].append(world_x)
             robot['y'].append(world_y)
-            # Вычисляем полную линейную скорость (вектор)
+
             vx = msg.twist.twist.linear.x
             vy = msg.twist.twist.linear.y
             robot['v'].append(np.hypot(vx, vy))
             robot['w'].append(msg.twist.twist.angular.z)
-            
+
         elif topic.startswith('/moving_sphere_'):
-            # Извлекаем номер сферы из топика (например, из '/moving_sphere_3/odom' достаем 3)
+
             try:
                 sphere_id = int(topic.split('/')[1].split('_')[2])
                 spheres[sphere_id]['t'].append(t.to_sec())
@@ -216,7 +209,7 @@ def main():
                     if stamp == 0.0:
                         stamp = t.to_sec()
                     tf_odom_map.append((stamp, tx, ty, yaw))
-        
+
         elif topic == '/map':
             slam_map_msg = msg
         elif topic == '/move_base/global_costmap/costmap':
@@ -237,12 +230,11 @@ def main():
         print("No /odometry/filtered messages found. Nothing to plot.")
         return
 
-    # Конвертируем в numpy arrays для удобства
     r_t = np.array(robot['t'])
-    # Нормализуем время (чтобы график начинался с 0 секунд)
+
     t0 = r_t[0]
     r_t_norm = r_t - t0
-    
+
     r_x_world = np.array(robot['x'])
     r_y_world = np.array(robot['y'])
     r_x_odom = np.array(robot['x_odom'])
@@ -312,44 +304,39 @@ def main():
         if goal_xy_world is not None:
             print("Goal (world) [{}]: {:.3f}, {:.3f}".format(goal_source, goal_xy_world[0], goal_xy_world[1]))
 
-    # 2. Вычисление дистанции до препятствий
     min_distances = []
-    distances_to_spheres = {sid: [] for sid in range(1, 10)} # Рассчитано до 9 сфер
-    
+    distances_to_spheres = {sid: [] for sid in range(1, 10)}
+
     for i in range(len(r_t)):
         current_time = r_t[i]
         curr_rx = r_x_world[i]
         curr_ry = r_y_world[i]
-        
+
         dists = []
         for sid in range(1, 10):
             if len(spheres.get(sid, {}).get('t', [])) == 0:
                 distances_to_spheres[sid].append(float('nan'))
                 continue
-            
-            # Так как сообщения приходят в разное время, интерполируем позицию сферы 
-            # на точный момент времени позиции робота
+
             sx = np.interp(current_time, spheres[sid]['t'], spheres[sid]['x'])
             sy = np.interp(current_time, spheres[sid]['t'], spheres[sid]['y'])
-            
+
             dist = np.hypot(curr_rx - sx, curr_ry - sy)
             dists.append(dist)
             distances_to_spheres[sid].append(dist)
-            
+
         if dists:
             min_distances.append(min(dists))
         else:
             min_distances.append(float('nan'))
 
-    # Создаем папку с именем bag файла (без .bag)
     bag_basename = os.path.splitext(os.path.basename(bag_path))[0]
     output_root = args.output_root or os.path.dirname(os.path.abspath(__file__))
     output_dir = os.path.join(output_root, bag_basename)
     os.makedirs(output_dir, exist_ok=True)
-    
+
     DPI = 800
 
-    # ================= SUMMARY STATISTICS =================
     min_distances_np = np.array(min_distances, dtype=float)
     duration = float(r_t_norm[-1]) if len(r_t_norm) else 0.0
 
@@ -460,66 +447,55 @@ def main():
             )
         )
 
-    # Цветовая палитра для сфер
     colors = ['orange', 'green', 'red', 'purple', 'brown', 'cyan', 'magenta', 'olive', 'gray']
 
     print(f"Сохранение графиков в папку: {output_dir}")
 
-    # =========================================================
-    # График 1: 2D Траектории
-    # =========================================================
     fig_traj = plt.figure(figsize=(10, 8))
     ax_traj = fig_traj.add_subplot(111)
     ax_traj.plot(r_x_world, r_y_world, label='Robot Path', color='blue', linewidth=2.5)
-    ax_traj.plot(r_x_world[0], r_y_world[0], 'go', markersize=8, label='Start') # Старт
-    ax_traj.plot(r_x_world[-1], r_y_world[-1], 'ro', markersize=8, label='Goal') # Финиш
+    ax_traj.plot(r_x_world[0], r_y_world[0], 'go', markersize=8, label='Start')
+    ax_traj.plot(r_x_world[-1], r_y_world[-1], 'ro', markersize=8, label='Goal')
     if goal_xy_world is not None:
         ax_traj.plot(goal_xy_world[0], goal_xy_world[1], 'k*', markersize=14, label='Goal Target', zorder=5)
-    
+
     for sid in range(1, 10):
         if len(spheres.get(sid, {}).get('x', [])) > 0:
-            ax_traj.plot(spheres[sid]['x'], spheres[sid]['y'], '--', 
+            ax_traj.plot(spheres[sid]['x'], spheres[sid]['y'], '--',
                          color=colors[(sid-1)%len(colors)], label=f'Sphere {sid}', alpha=0.7)
-            
+
     ax_traj.set_title('Topological Path (2D Trajectories)', fontsize=14, fontweight='bold')
     ax_traj.set_xlabel('X [meters]', fontsize=12)
     ax_traj.set_ylabel('Y [meters]', fontsize=12)
     ax_traj.legend()
     ax_traj.grid(True, linestyle=':', alpha=0.7)
-    ax_traj.axis('equal') # Сохраняем пропорции пространства
+    ax_traj.axis('equal')
 
     fig_traj.tight_layout()
     fig_traj.savefig(os.path.join(output_dir, '1_trajectory.png'), dpi=DPI)
     fig_traj.savefig(os.path.join(output_dir, '1_trajectory.pdf'), dpi=DPI)
     plt.close(fig_traj)
 
-    # =========================================================
-    # График 2: Безопасность
-    # =========================================================
     fig_dist = plt.figure(figsize=(10, 6))
     ax_dist = fig_dist.add_subplot(111)
-    
-    # Рисуем график расстояния для КАЖДОЙ сферы
+
     for sid in range(1, 10):
         if len(distances_to_spheres.get(sid, [])) > 0 and not np.isnan(distances_to_spheres[sid]).all():
             ax_dist.plot(r_t_norm, distances_to_spheres[sid], color=colors[(sid-1)%len(colors)], alpha=0.4, label=f'To Sphere {sid}')
 
-    # Поверх всех рисуем минимальную дистанцию жирно
     ax_dist.plot(r_t_norm, min_distances, color='black', linewidth=2.5, label='Min Distance')
-    
-    # Рисуем критическую красную линию столкновения
+
     ax_dist.axhline(y=COLLISION_THRESHOLD, color='red', linestyle='--', linewidth=2, label='Collision Threshold')
-    # Рисуем зеленую линию безопасного буфера
+
     ax_dist.axhline(y=SAFE_DISTANCE, color='green', linestyle=':', linewidth=2, label='Safe Distance')
-    
-    # Заливаем красным зону под критической линией для наглядности
+
     ax_dist.fill_between(r_t_norm, 0, COLLISION_THRESHOLD, color='red', alpha=0.1)
 
     ax_dist.set_title('Safety: Minimum Distance to Nearest Sphere', fontsize=12, fontweight='bold')
     ax_dist.set_xlabel('Time [seconds]', fontsize=12)
     ax_dist.set_ylabel('Distance [m]', fontsize=12)
     ax_dist.grid(True, linestyle=':', alpha=0.7)
-    # Помещаем легенду за пределами основного окна, чтобы график не перекрывался
+
     ax_dist.legend(loc='center left', bbox_to_anchor=(1, 0.5))
 
     fig_dist.tight_layout()
@@ -527,26 +503,21 @@ def main():
     fig_dist.savefig(os.path.join(output_dir, '2_safety.pdf'), dpi=DPI, bbox_inches='tight')
     plt.close(fig_dist)
 
-    # =========================================================
-    # График 3: Скорости
-    # =========================================================
     fig_vel = plt.figure(figsize=(10, 6))
     ax_vel = fig_vel.add_subplot(111)
-    
+
     ax_vel.plot(r_t_norm, r_v, color='blue', label='Linear Velocity (m/s)', linewidth=2)
-    
-    # Создаем вторую ось Y для угловой скорости (чтобы графики не сплющило)
+
     ax_w = ax_vel.twinx()
     ax_w.plot(r_t_norm, r_w, color='orange', label='Angular Velocity (rad/s)', linewidth=1.5, alpha=0.8)
-    
+
     ax_vel.set_title('Kinematics: Robot Velocities over Time', fontsize=12, fontweight='bold')
     ax_vel.set_xlabel('Time [seconds]', fontsize=12)
     ax_vel.set_ylabel('Linear Vel [m/s]', color='blue', fontsize=12)
     ax_w.set_ylabel('Angular Vel [rad/s]', color='orange', fontsize=12)
-    
+
     ax_vel.grid(True, linestyle=':', alpha=0.7)
-    
-    # Собираем легенды с двух осей в одну
+
     lines1, labels1 = ax_vel.get_legend_handles_labels()
     lines2, labels2 = ax_w.get_legend_handles_labels()
     ax_vel.legend(lines1 + lines2, labels1 + labels2, loc='upper left')
@@ -556,42 +527,33 @@ def main():
     fig_vel.savefig(os.path.join(output_dir, '3_kinematics.pdf'), dpi=DPI)
     plt.close(fig_vel)
 
-    # =========================================================
-    # Вспомогательная функция для генерации карт
-    # =========================================================
     def plot_occupancy_grid(msg, title, filename_base):
         if msg is None:
             return
-            
-        # Загружаем данные и решейпим в 2D
+
         data = np.array(msg.data).reshape((msg.info.height, msg.info.width))
-        
-        # ROS OccupancyGrid: -1: Неизвестно, 0: Свободно, 100: Препятствие
-        # Создаем маску: -1 заменяем на 25 (светло-серый, как в RViz)
+
         masked_data = np.where(data == -1, 25, data)
-        
+
         res = msg.info.resolution
         ox = msg.info.origin.position.x
         oy = msg.info.origin.position.y
         w = msg.info.width
         h = msg.info.height
-        
-        # Границы карты в системе координат map
+
         extent = [ox, ox + w * res, oy, oy + h * res]
-                  
+
         fig_map = plt.figure(figsize=(10, 8))
         ax_map = fig_map.add_subplot(111)
-        
-        # origin='lower' потому что в OccGrid нулевой индекс это нижний левый угол
+
         ax_map.imshow(masked_data, cmap='gray_r', origin='lower', extent=extent, vmin=0, vmax=100)
-        
+
         ax_map.set_title(title, fontsize=14, fontweight='bold')
         ax_map.set_xlabel('X [meters]', fontsize=12)
         ax_map.set_ylabel('Y [meters]', fontsize=12)
         ax_map.grid(False)
         ax_map.axis('equal')
-        
-        # Накладываем траекторию робота в карте
+
         ax_map.plot(r_x_map, r_y_map, label='Robot Path', color='blue', linewidth=1.5, alpha=0.8)
         ax_map.legend(loc='best')
 
@@ -600,15 +562,9 @@ def main():
         fig_map.savefig(os.path.join(output_dir, f'{filename_base}.pdf'), dpi=DPI)
         plt.close(fig_map)
 
-    # =========================================================
-    # График 4: SLAM Map
-    # =========================================================
     if slam_map_msg:
         plot_occupancy_grid(slam_map_msg, 'SLAM Map (/map)', '4_slam_map')
 
-    # =========================================================
-    # График 5: Global Costmap
-    # =========================================================
     if global_costmap_msg:
         plot_occupancy_grid(global_costmap_msg, 'Global Costmap', '5_global_costmap')
 

@@ -9,12 +9,10 @@ from gazebo_msgs.srv import SetModelState
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal
 from nav_msgs.msg import Odometry
 
-
 class NineSpheresDeterministicController:
     def __init__(self):
         rospy.init_node("nine_spheres_deterministic_controller")
 
-        # Fixed parameters for repeatability
         self.area_x_min = -4.6
         self.area_x_max = 4.6
         self.area_y_min = -3.2
@@ -29,13 +27,11 @@ class NineSpheresDeterministicController:
         self.speed_max = 1.55
         self.waypoint_tolerance = 0.15
 
-        # Physics (Gentle and smooth movement - same as random one but without noise)
         self.relaxation_time = 3.0
         self.max_accel = 0.4
         self.speed_hard_cap = 1.2
         self.noise_accel = 0.0
 
-        # Social Forces
         self.neighbor_radius = 4.0
         self.separation_distance = 3.0
         self.separation_gain = 1.0
@@ -50,8 +46,6 @@ class NineSpheresDeterministicController:
             f"moving_sphere_{i}" for i in range(1, 10)
         ]
 
-        # DETERMINISTIC SETUP
-        # Seed controls repeatability across runs.
         self.seed = rospy.get_param("~seed", 62)
         random.seed(self.seed)
         rospy.loginfo("[deterministic_spheres] Using seed: %s", self.seed)
@@ -65,7 +59,6 @@ class NineSpheresDeterministicController:
         rospy.loginfo("[deterministic_spheres] Waiting for move_base action server...")
         self.move_base_client.wait_for_server()
 
-        # Publishers for recording
         self.odom_pubs = {}
         for name in self.sphere_names:
             self.odom_pubs[name] = rospy.Publisher(f"/{name}/odom", Odometry, queue_size=10)
@@ -77,30 +70,29 @@ class NineSpheresDeterministicController:
         self._send_goal()
 
     def _fixed_point(self, index):
-        # Deterministically place 9 spheres in a 3x3 grid pattern to start
-        # This prevents the randomness of the 'sample non-overlapping' logic
+
         rows = 3
         cols = 3
         cell_w = (self.area_x_max - self.area_x_min) / cols
         cell_h = (self.area_y_max - self.area_y_min) / rows
-        
+
         r = index // cols
         c = index % cols
-        
+
         x = self.area_x_min + (c + 0.5) * cell_w
         y = self.area_y_min + (r + 0.5) * cell_h
         return x, y
 
     def _new_speed(self):
-        # Uses the fixed seed
+
         return random.uniform(self.speed_min, self.speed_max)
 
     def _new_repath_time(self, now_t):
-        # Uses the fixed seed
+
         return now_t + random.uniform(self.repath_min, self.repath_max)
 
     def _new_target(self, current_x, current_y):
-        # Uses the fixed seed logic
+
         if random.random() < self.crossing_bias:
             if current_x < 0.5 * (self.area_x_min + self.area_x_max):
                 tx = random.uniform(self.area_x_max - 1.2, self.area_x_max - 0.2)
@@ -108,7 +100,7 @@ class NineSpheresDeterministicController:
                 tx = random.uniform(self.area_x_min + 0.2, self.area_x_min + 1.2)
             ty = random.uniform(self.area_y_min + 0.2, self.area_y_max - 0.2)
             return tx, ty
-        
+
         tx = random.uniform(self.area_x_min + 0.2, self.area_x_max - 0.2)
         ty = random.uniform(self.area_y_min + 0.2, self.area_y_max - 0.2)
         return tx, ty
@@ -160,7 +152,7 @@ class NineSpheresDeterministicController:
             pass
 
     def _model_states_callback(self, msg):
-        robot_name = "robot" 
+        robot_name = "robot"
         if robot_name in msg.name:
             idx = msg.name.index(robot_name)
             gt_odom = Odometry()
@@ -259,7 +251,7 @@ class NineSpheresDeterministicController:
 
                 s["vx"] += ax * dt
                 s["vy"] += ay * dt
-                
+
                 v_norm = math.hypot(s["vx"], s["vy"])
                 if v_norm > self.speed_hard_cap:
                     scale = self.speed_hard_cap / v_norm
@@ -289,7 +281,6 @@ class NineSpheresDeterministicController:
                 self.odom_pubs[name].publish(odom)
 
             rate.sleep()
-
 
 if __name__ == "__main__":
     try:

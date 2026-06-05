@@ -4,7 +4,6 @@ import math
 import rospy
 from sensor_msgs.msg import LaserScan
 
-
 class TemporalStaticScanFilter:
     def __init__(self):
         rospy.init_node("scan_static_temporal_filter")
@@ -12,7 +11,6 @@ class TemporalStaticScanFilter:
         self.input_topic = rospy.get_param("~input_topic", "/scan_filtered")
         self.output_topic = rospy.get_param("~output_topic", "/scan_static_slam")
 
-        # Confidence model for static-vs-dynamic per laser beam.
         self.conf_threshold = rospy.get_param("~confidence_threshold", 3.0)
         self.conf_inc = rospy.get_param("~confidence_inc", 1.0)
         self.conf_dec = rospy.get_param("~confidence_dec", 1.4)
@@ -20,15 +18,12 @@ class TemporalStaticScanFilter:
         self.conf_max = rospy.get_param("~confidence_max", 12.0)
         self.reset_conf = rospy.get_param("~reset_confidence", 0.2)
 
-        # Beam consistency threshold.
         self.tol_abs = rospy.get_param("~range_tolerance_abs", 0.12)
         self.tol_rel = rospy.get_param("~range_tolerance_rel", 0.08)
 
-        # Exponential updates.
         self.ema_alpha = rospy.get_param("~ema_alpha", 0.82)
         self.outlier_blend = rospy.get_param("~outlier_blend", 0.25)
 
-        # Bootstrap to avoid empty map in first seconds.
         self.warmup_frames = rospy.get_param("~warmup_frames", 8)
 
         self.debug_log = rospy.get_param("~debug_log", True)
@@ -120,7 +115,6 @@ class TemporalStaticScanFilter:
                 self.n_beams,
                 100.0 * float(kept) / max(1, self.n_beams),
             )
-
 
 if __name__ == "__main__":
     try:

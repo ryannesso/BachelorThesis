@@ -13,7 +13,6 @@ import numpy as np
 import rosbag
 from matplotlib.lines import Line2D
 
-
 BAG_FILE = "/home/ryannesso/catkin_ws/src/TP_MRVK/docs/bags/bp_ok/9_sph/imp/1_pokus/bags/imp9_7.bag"
 ROBOT_RADIUS = 0.3
 SPHERE_RADIUS = 0.25
@@ -23,7 +22,6 @@ SAFE_DISTANCE = COLLISION_THRESHOLD + SAFETY_MARGIN
 USE_TF_FOR_MAP = True
 GOAL_REACHED_RADIUS = 1.0
 
-
 @dataclass
 class EventMarker:
     key: str
@@ -32,13 +30,11 @@ class EventMarker:
     color: str
     linestyle: str = "--"
 
-
 def quat_to_yaw(q):
     return math.atan2(
         2.0 * (q.w * q.z + q.x * q.y),
         1.0 - 2.0 * (q.y * q.y + q.z * q.z),
     )
-
 
 def invert_transform(tx, ty, yaw):
     c = math.cos(yaw)
@@ -48,14 +44,12 @@ def invert_transform(tx, ty, yaw):
     inv_yaw = -yaw
     return inv_x, inv_y, inv_yaw
 
-
 def apply_transform(x, y, tx, ty, yaw):
     c = math.cos(yaw)
     s = math.sin(yaw)
     out_x = tx + c * x - s * y
     out_y = ty + s * x + c * y
     return out_x, out_y
-
 
 def first_crossing(values: np.ndarray, threshold: float, direction: str) -> Optional[int]:
     if values.size == 0:
@@ -79,7 +73,6 @@ def first_crossing(values: np.ndarray, threshold: float, direction: str) -> Opti
             return 0
     return None
 
-
 def first_crossing_after(values: np.ndarray, threshold: float, direction: str, start_idx: int) -> Optional[int]:
     if values.size == 0 or start_idx >= len(values):
         return None
@@ -95,7 +88,6 @@ def first_crossing_after(values: np.ndarray, threshold: float, direction: str, s
             return i
     return None
 
-
 def write_events_summary(output_dir: str, events: List[EventMarker]) -> None:
     txt_path = os.path.join(output_dir, "6_composite_events.txt")
     csv_path = os.path.join(output_dir, "6_composite_events.csv")
@@ -109,7 +101,6 @@ def write_events_summary(output_dir: str, events: List[EventMarker]) -> None:
         writer.writerow(["key", "label", "time_s"])
         for event in events:
             writer.writerow([event.key, event.label, f"{event.time_s:.6f}"])
-
 
 def add_event_lines(axes: List[plt.Axes], events: List[EventMarker]) -> None:
     legend_seen = set()
@@ -125,7 +116,6 @@ def add_event_lines(axes: List[plt.Axes], events: List[EventMarker]) -> None:
                 label=label,
             )
             legend_seen.add(event.key)
-
 
 def main():
     parser = argparse.ArgumentParser(description="Generate composite annotated time-series plots from rosbag")
@@ -567,7 +557,6 @@ def main():
     plt.close(fig)
 
     print(f"Wrote composite timeline plots to: {output_dir}")
-
 
 if __name__ == "__main__":
     main()

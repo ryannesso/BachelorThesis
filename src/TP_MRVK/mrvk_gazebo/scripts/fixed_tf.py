@@ -7,19 +7,15 @@ from geometry_msgs.msg import PoseStamped
 class FinalPathSync:
     def __init__(self):
         rospy.init_node('final_path_sync')
-        
-        # --- KONFIGURÁCIA ---
-        self.robot_name = "robot"         
-        self.sphere_name = "moving_sphere" 
-        
-        # Realny štart robota v Gazebo
+
+        self.robot_name = "robot"
+        self.sphere_name = "moving_sphere"
+
         self.init_x = 0.0
         self.init_y = -5.978
-        
-        # --- ОГРАНИЧЕНИЕ ЧАСТОТЫ ---
+
         self.last_recorded_time = rospy.Time.now()
-        self.record_interval = 0.1  # Записывать каждые 0.1 сек (10 Hz)
-        # ---------------------------
+        self.record_interval = 0.1
 
         self.path_robot = Path()
         self.path_robot.header.frame_id = "map"
@@ -33,7 +29,7 @@ class FinalPathSync:
         rospy.loginfo("Sync script bezi (10Hz). Nahrávajte témy /path_robot_fixed a /path_sphere_fixed")
 
     def callback(self, msg):
-        # Проверяем, прошло ли достаточно времени с последней записи
+
         current_time = rospy.Time.now()
         if (current_time - self.last_recorded_time).to_sec() < self.record_interval:
             return
@@ -42,10 +38,8 @@ class FinalPathSync:
             r_idx = msg.name.index(self.robot_name)
             s_idx = msg.name.index(self.sphere_name)
 
-            # Обновляем время последней записи
             self.last_recorded_time = current_time
 
-            # 1. POLOHA ROBOTA
             rp = msg.pose[r_idx].position
             ps_r = PoseStamped()
             ps_r.header.stamp = current_time
@@ -54,7 +48,6 @@ class FinalPathSync:
             ps_r.pose.position.y = rp.y - self.init_y
             self.path_robot.poses.append(ps_r)
 
-            # 2. POLOHA SFÉRY
             sp = msg.pose[s_idx].position
             ps_s = PoseStamped()
             ps_s.header.stamp = current_time
@@ -63,7 +56,6 @@ class FinalPathSync:
             ps_s.pose.position.y = sp.y - self.init_y
             self.path_sphere.poses.append(ps_s)
 
-            # Публикуем обновленные пути
             self.path_robot.header.stamp = current_time
             self.path_sphere.header.stamp = current_time
             self.pub_robot.publish(self.path_robot)

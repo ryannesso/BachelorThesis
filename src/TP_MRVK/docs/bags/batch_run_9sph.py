@@ -9,7 +9,6 @@ import sys
 import time
 from typing import Optional, Tuple
 
-
 DEFAULT_BAG_TOPICS = [
     "/odometry/filtered",
     "/tf",
@@ -24,7 +23,6 @@ DEFAULT_REGEX = "/moving_sphere_.*/odom"
 _active_roslaunch: Optional[subprocess.Popen] = None
 _active_rosbag: Optional[subprocess.Popen] = None
 
-
 def _start_process(cmd: list) -> subprocess.Popen:
     return subprocess.Popen(
         cmd,
@@ -32,7 +30,6 @@ def _start_process(cmd: list) -> subprocess.Popen:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.STDOUT,
     )
-
 
 def _stop_process(proc: Optional[subprocess.Popen], name: str, timeout_s: float = 8.0) -> None:
     if proc is None:
@@ -51,12 +48,10 @@ def _stop_process(proc: Optional[subprocess.Popen], name: str, timeout_s: float 
     except Exception:
         pass
 
-
 def _handle_signal(signum, frame) -> None:
     _stop_process(_active_rosbag, "rosbag")
     _stop_process(_active_roslaunch, "roslaunch")
     raise SystemExit(1)
-
 
 def _wait_for_move_base_result(timeout_s: float) -> Tuple[bool, float]:
     cmd = ["rostopic", "echo", "-n", "1", "/move_base/result"]
@@ -67,7 +62,6 @@ def _wait_for_move_base_result(timeout_s: float) -> Tuple[bool, float]:
         return True, time.time() - start
     except subprocess.TimeoutExpired:
         return False, time.time() - start
-
 
 def _read_odom_xy() -> Optional[Tuple[float, float]]:
     cmd = ["rostopic", "echo", "-n", "1", "-p", "/odometry/filtered"]
@@ -93,7 +87,6 @@ def _read_odom_xy() -> Optional[Tuple[float, float]]:
         return x, y
     except Exception:
         return None
-
 
 def _wait_for_goal_radius(
     goal_x: float,
@@ -129,7 +122,6 @@ def _wait_for_goal_radius(
                 return "goal_radius", elapsed
 
         time.sleep(0.5)
-
 
 def run_batch(args: argparse.Namespace) -> None:
     global _active_roslaunch, _active_rosbag
@@ -229,7 +221,6 @@ def run_batch(args: argparse.Namespace) -> None:
 
     print(f"Done. Results in: {output_dir}")
 
-
 def main() -> None:
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)
@@ -255,7 +246,6 @@ def main() -> None:
 
     args = parser.parse_args()
     run_batch(args)
-
 
 if __name__ == "__main__":
     main()

@@ -8,8 +8,7 @@ from cv_bridge import CvBridge, CvBridgeError
 class CalibrationNode:
     def __init__(self):
         rospy.init_node('ipm_calibrator', anonymous=True)
-        
-        # ВАЖНО: Проверь название топика! Может быть /camera/rgb/image_raw
+
         self.image_sub = rospy.Subscriber("/camera/image_raw", Image, self.callback)
         self.bridge = CvBridge()
         self.image = None
@@ -42,11 +41,10 @@ class CalibrationNode:
         while not rospy.is_shutdown():
             if self.image is not None:
                 display_img = self.image.copy()
-                
-                # Рисуем точки и линии
+
                 for p in self.points:
                     cv2.circle(display_img, tuple(p), 5, (0, 0, 255), -1)
-                
+
                 if len(self.points) == 4:
                     pts = np.array(self.points, np.int32)
                     pts = pts.reshape((-1, 1, 2))
@@ -64,7 +62,7 @@ class CalibrationNode:
             rate.sleep()
 
         cv2.destroyAllWindows()
-        
+
         if len(self.points) == 4:
             print("\n" + "="*40)
             print("СКОПИРУЙТЕ ЭТИ КООРДИНАТЫ:")
