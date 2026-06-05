@@ -293,7 +293,3 @@ Pre reprodukciu experimentu je vhodný tento postup:
 5. overiť dostupnosť tém `/odometry/filtered`, `/scan_filtered`, `/map` a prípadne `/obstacles_tracked`,
 6. spustiť alebo nechať automaticky prebehnúť vybraný scenár,
 7. spracovať výsledné `rosbag` záznamy skriptmi z `docs/bags`.
-
-## Poznámka k práci s vetvami
-
-Praktická implementácia v repozitári sa vyvíjala postupne. Pri práci s repozitárom je vhodné skontrolovať, na ktorej vetve sa používateľ nachádza a či zodpovedá experimentálnej konfigurácii, ktorú chce reprodukovať.
