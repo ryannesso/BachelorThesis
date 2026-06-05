@@ -87,7 +87,6 @@
     </node> -->
 
 
-    <!-- 6. ШЁЛКОВЫЙ SLAM: Баланс идеальной одометрии и полной карты в ОДНОМ узле.
          Использует полный скан, но ограничен зоной поиска (см. slam_toolbox_params.yaml). -->
     <node pkg="slam_toolbox" type="async_slam_toolbox_node" name="slam_toolbox" output="screen">
       <rosparam command="load" file="$(find mrvk_gazebo)/config/slam/slam_toolbox_params.yaml" />
