@@ -1,0 +1,11 @@
+Aggregate summary
+Total runs: 10
+Runs with collision: 10
+Total collision events: 24
+Avg collision events per run: 2.40
+Avg duration [s]: 36.32
+Min duration [s]: 9.41
+Max duration [s]: 52.06
+Avg min distance [m]: 0.150
+Min of min distance [m]: 0.047
+Avg collision time [s]: 2.73

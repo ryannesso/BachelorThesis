@@ -1,0 +1,15 @@
+Bag: dwa9_3.bag
+Duration_s: 38.84
+Min_distance_m: 0.057
+Collision: True
+Collision_events: 4
+Collision_time_s: 2.60
+Collision_pct: 6.69
+Unsafe_time_s: 3.60
+Unsafe_pct: 9.27
+Avg_linear_v: 0.291
+Max_linear_v: 0.668
+Avg_abs_angular_w: 0.088
+Closest_sphere_id: 1
+Closest_sphere_min_m: 0.057
+Experiment_success: False

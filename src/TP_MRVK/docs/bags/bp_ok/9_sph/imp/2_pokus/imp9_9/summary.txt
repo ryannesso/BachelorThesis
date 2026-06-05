@@ -1,0 +1,15 @@
+Bag: imp9_9.bag
+Duration_s: 17.98
+Min_distance_m: 0.499
+Collision: True
+Collision_events: 1
+Collision_time_s: 0.52
+Collision_pct: 2.89
+Unsafe_time_s: 1.02
+Unsafe_pct: 5.67
+Avg_linear_v: 0.620
+Max_linear_v: 1.049
+Avg_abs_angular_w: 0.129
+Closest_sphere_id: 3
+Closest_sphere_min_m: 0.499
+Experiment_success: False

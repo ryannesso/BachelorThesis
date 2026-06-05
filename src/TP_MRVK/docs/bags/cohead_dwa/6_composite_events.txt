@@ -1,0 +1,4 @@
+unsafe_entry: Unsafe approach begins @ 17.180s
+collision_entry: Collision zone entered @ 17.260s
+closest_pass: Closest approach @ 17.780s
+unsafe_exit: Unsafe approach ends @ 18.640s

@@ -1,0 +1,108 @@
+# Параметры для TebLocalPlannerROS
+# Настроены как стартовая конфигурация для честного сравнения с Standard DWA и Improved DWA
+# Плагин move_base:
+# base_local_planner: "teb_local_planner/TebLocalPlannerROS"
+
+TebLocalPlannerROS:
+
+  # --- Общие системные параметры ---
+  odom_topic: /odometry/filtered
+  map_frame: odom
+
+  # --- Параметры временной дискретизации траектории ---
+  teb_autosize: true              # Автоматически изменять число состояний в траектории
+  dt_ref: 0.3                     # Желаемый шаг времени между соседними состояниями TEB
+  dt_hysteresis: 0.1              # Допустимое отклонение от dt_ref без переразбиения траектории
+  global_plan_overwrite_orientation: true
+  allow_init_with_backwards_motion: true
+  max_global_plan_lookahead_dist: 3.0
+  global_plan_viapoint_sep: -1.0  # Не создавать viapoints автоматически из глобального плана
+  feasibility_check_no_poses: 5
+  publish_feedback: true
+
+  # --- Ограничения движения робота ---
+  max_vel_x: 0.7                  # Макс. линейная скорость вперед, м/с
+  max_vel_x_backwards: 0.4        # Макс. скорость назад, м/с
+  max_vel_y: 0.0                  # Для дифференциального робота всегда 0
+  max_vel_theta: 3.14             # Макс. угловая скорость, рад/с
+
+  acc_lim_x: 2.0                  # Макс. линейное ускорение, м/с²
+  acc_lim_y: 0.0
+  acc_lim_theta: 2.0              # Макс. угловое ускорение, рад/с²
+
+  min_turning_radius: 0.0         # Для differential drive = 0
+  wheelbase: 0.0                  # Для differential drive не используется
+  cmd_angle_instead_rotvel: false
+
+  # --- Геометрия робота ---
+  footprint_model:
+    type: "polygon"
+    vertices: [[0.3, 0.25], [-0.3, 0.25], [-0.3, -0.25], [0.3, -0.25]]
+
+  # --- Параметры достижения цели ---
+  xy_goal_tolerance: 1.0
+  yaw_goal_tolerance: 6.28
+  free_goal_vel: false
+  complete_global_plan: false
+
+  # --- Работа с препятствиями ---
+  min_obstacle_dist: 0.35               # Минимальная желаемая дистанция до препятствия
+  inflation_dist: 0.55                  # Зона плавного "отталкивания" от препятствий
+  dynamic_obstacle_inflation_dist: 0.65 # Доп. запас для динамических препятствий
+  include_costmap_obstacles: true
+  include_dynamic_obstacles: true      # Включать true только если подаете obstacles в формате TEB/costmap_converter
+  costmap_obstacles_behind_robot_dist: 1.0
+  obstacle_poses_affected: 15
+  legacy_obstacle_association: false
+  obstacle_association_force_inclusion_factor: 1.5
+  obstacle_association_cutoff_factor: 5.0
+
+  # --- Оптимизация траектории ---
+  no_inner_iterations: 5
+  no_outer_iterations: 3
+  optimization_activate: true
+  optimization_verbose: false
+  penalty_epsilon: 0.1
+  cap_optimaltime_penalty: true
+
+  # --- Весовые коэффициенты оптимизации ---
+  weight_max_vel_x: 2.0
+  weight_max_vel_y: 0.0
+  weight_max_vel_theta: 1.0
+  weight_acc_lim_x: 1.0
+  weight_acc_lim_y: 0.0
+  weight_acc_lim_theta: 1.0
+  weight_kinematics_nh: 1000.0          # Жесткое соблюдение non-holonomic ограничений
+  weight_kinematics_forward_drive: 1.0
+  weight_kinematics_turning_radius: 0.0
+  weight_optimaltime: 1.0               # Стремление пройти траекторию быстрее
+  weight_shortest_path: 0.0
+  weight_obstacle: 50.0                 # Основной вес избегания препятствий
+  weight_inflation: 0.2
+  weight_dynamic_obstacle: 10.0
+  weight_dynamic_obstacle_inflation: 0.2
+  weight_viapoint: 1.0
+  weight_adapt_factor: 2.0
+
+  # --- Homotopy class planner ---
+  enable_homotopy_class_planning: false
+  enable_multithreading: false
+  simple_exploration: false
+  max_number_classes: 4
+  selection_cost_hysteresis: 1.0
+  selection_prefer_initial_plan: 0.95
+  selection_obst_cost_scale: 1.0
+  selection_alternative_time_cost: false
+
+  # --- Восстановление и анти-осцилляция ---
+  oscillation_recovery: true
+  shrink_horizon_backup: true
+  shrink_horizon_min_duration: 10.0
+  oscillation_v_eps: 0.1
+  oscillation_omega_eps: 0.1
+  oscillation_recovery_min_duration: 10.0
+  oscillation_filter_duration: 10.0
+
+  # --- Визуализация ---
+  visualize_hc_graph: false
+  viapoints_all_candidates: false

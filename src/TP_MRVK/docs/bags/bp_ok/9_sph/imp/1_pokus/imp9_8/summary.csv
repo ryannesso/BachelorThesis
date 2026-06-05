@@ -1,0 +1,2 @@
+bag,duration_s,min_distance_m,collision,collision_events,collision_time_s,collision_pct,unsafe_time_s,unsafe_pct,avg_linear_v,max_linear_v,avg_abs_angular_w,closest_sphere_id,closest_sphere_min_m,experiment_success
+imp9_8.bag,41.04,0.185,True,3,5.92,14.42,8.09,19.71,0.326,1.020,0.059,1,0.185,False

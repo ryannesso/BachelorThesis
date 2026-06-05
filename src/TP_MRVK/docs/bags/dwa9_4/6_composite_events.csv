@@ -1,0 +1,6 @@
+key,label,time_s
+unsafe_entry,Unsafe approach begins,26.718076
+collision_entry,Collision zone entered,26.859472
+closest_pass,Closest approach,27.058669
+unsafe_exit,Unsafe approach ends,27.500655
+goal_reached,Goal radius reached,31.021769

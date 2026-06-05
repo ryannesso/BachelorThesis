@@ -1,0 +1,11 @@
+run_index,seed,bag,result,elapsed_s
+1,20,imp9_1.bag,manual_stop,41.08
+2,21,imp9_2.bag,manual_stop,37.48
+3,22,imp9_3.bag,manual_stop,34.11
+4,23,imp9_4.bag,manual_stop,39.92
+5,24,imp9_5.bag,manual_stop,26.22
+6,25,imp9_6.bag,manual_stop,55.94
+7,26,imp9_7.bag,manual_stop,43.48
+8,27,imp9_8.bag,manual_stop,27.65
+9,28,imp9_9.bag,manual_stop,56.40
+10,29,imp9_10.bag,manual_stop,48.98

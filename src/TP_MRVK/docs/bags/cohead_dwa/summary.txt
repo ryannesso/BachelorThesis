@@ -1,0 +1,15 @@
+Bag: cohead_dwa.bag
+Duration_s: 22.10
+Min_distance_m: 0.076
+Collision: True
+Collision_events: 1
+Collision_time_s: 1.36
+Collision_pct: 6.15
+Unsafe_time_s: 1.56
+Unsafe_pct: 7.06
+Avg_linear_v: 0.260
+Max_linear_v: 0.865
+Avg_abs_angular_w: 0.219
+Closest_sphere_id: 1
+Closest_sphere_min_m: 0.076
+Experiment_success: False

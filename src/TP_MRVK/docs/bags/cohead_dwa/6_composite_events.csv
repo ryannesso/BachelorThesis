@@ -1,0 +1,5 @@
+key,label,time_s
+unsafe_entry,Unsafe approach begins,17.180000
+collision_entry,Collision zone entered,17.260000
+closest_pass,Closest approach,17.780000
+unsafe_exit,Unsafe approach ends,18.640000

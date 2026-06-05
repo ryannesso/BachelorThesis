@@ -1,0 +1,2 @@
+total_runs,runs_with_collision,total_collision_events,avg_collision_events,avg_duration_s,min_duration_s,max_duration_s,avg_min_distance_m,min_of_min_distance_m,avg_collision_time_s
+10,10,29,2.90,36.93,11.19,60.56,0.168,0.057,2.92

@@ -1,0 +1,69 @@
+<sdf version='1.6'>
+  <world name='default'>
+    <include>
+      <uri>model://sun</uri>
+    </include>
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+    <include>
+      <name>building</name>
+      <uri>model://building</uri>
+      <pose frame=''>0.941157 -0.334956 0 0 -0 0</pose>
+    </include>
+
+    <!-- ПРАВАЯ СТЕНА (X ≈ 2.8) - 3 барьера без зазоров -->
+    <include>
+      <name>wall_right_1</name>
+      <uri>model://jersey_barrier</uri>
+      <pose frame=''>2.8 -4.38 0 0 0 1.5708</pose>
+    </include>
+    <include>
+      <name>wall_right_2</name>
+      <uri>model://jersey_barrier</uri>
+      <pose frame=''>2.8 0 0 0 0 1.5708</pose>
+    </include>
+    <include>
+      <name>wall_right_3</name>
+      <uri>model://jersey_barrier</uri>
+      <pose frame=''>2.8 4.38 0 0 0 1.5708</pose>
+    </include>
+
+    <!-- ЛЕВАЯ СТЕНА (X ≈ -1.9) - 3 барьера без зазоров -->
+    <include>
+      <name>wall_left_1</name>
+      <uri>model://jersey_barrier</uri>
+      <pose frame=''>-1.9 -4.38 0 0 0 1.5708</pose>
+    </include>
+    <include>
+      <name>wall_left_2</name>
+      <uri>model://jersey_barrier</uri>
+      <pose frame=''>-1.9 0 0 0 0 1.5708</pose>
+    </include>
+    <include>
+      <name>wall_left_3</name>
+      <uri>model://jersey_barrier</uri>
+      <pose frame=''>-1.9 4.38 0 0 0 1.5708</pose>
+    </include>
+
+    <include>
+      <name>box_z=0.5m</name>
+      <uri>model://box_z=0.5m</uri>
+      <pose frame=''>-3.26157 4.02790 0 0 -0 0</pose>
+    </include>
+
+    <physics type='ode'>
+      <max_step_size>0.01</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>100</real_time_update_rate>
+      <gravity>0 0 -9.8</gravity>
+      <ode>
+        <solver>
+          <type>quick</type>
+          <iters>50</iters>
+          <island_threads>4</island_threads> 
+        </solver>
+      </ode>
+    </physics>
+  </world>
+</sdf>

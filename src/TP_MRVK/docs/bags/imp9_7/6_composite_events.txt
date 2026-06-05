@@ -1,0 +1,2 @@
+closest_pass: Closest approach @ 21.250s
+goal_reached: Goal radius reached @ 31.130s

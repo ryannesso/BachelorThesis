@@ -1,0 +1,11 @@
+run_index,seed,bag,result,elapsed_s
+1,20,dwa9_1.bag,manual_stop,42.02
+2,21,dwa9_2.bag,manual_stop,25.55
+3,22,dwa9_3.bag,manual_stop,18.99
+4,23,dwa9_4.bag,manual_stop,37.69
+5,24,dwa9_5.bag,manual_stop,33.82
+6,25,dwa9_6.bag,manual_stop,42.74
+7,26,dwa9_7.bag,manual_stop,52.32
+8,27,dwa9_8.bag,manual_stop,41.55
+9,28,dwa9_9.bag,manual_stop,33.06
+10,29,dwa9_10.bag,manual_stop,54.53

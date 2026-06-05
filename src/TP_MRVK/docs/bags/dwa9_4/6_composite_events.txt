@@ -1,0 +1,5 @@
+unsafe_entry: Unsafe approach begins @ 26.718s
+collision_entry: Collision zone entered @ 26.859s
+closest_pass: Closest approach @ 27.059s
+unsafe_exit: Unsafe approach ends @ 27.501s
+goal_reached: Goal radius reached @ 31.022s
